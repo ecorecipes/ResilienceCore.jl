@@ -154,3 +154,59 @@ press_sign_determinacy
 ```@docs
 applicable_metrics
 ```
+
+## Compositional spectra, stochastic environments and lumping
+
+Homogeneously stratified operators (`D ⊗ A_local` in discrete time, `D ⊗ I + I ⊗ A_local` in
+continuous time) have factored spectra that can be computed without forming dense Kronecker
+matrices. Stochastic environments support both Tuljapurkar's small-noise approximation and
+Furstenberg–Kesten Monte Carlo Lyapunov exponents. Measure-weighted coarsening
+`A_coarse = S A W_π` tracks both Kemeny–Snell strong lumpability defects and Bauer–Fike
+spectral perturbation bounds, and preserves the dominant eigenvalue identically when weighted
+by the right Perron–Frobenius eigenvector.
+
+```@docs
+kronecker_spectrum
+stratified_growth_rate
+stratified_resilience
+tuljapurkar_growth_rate
+furstenberg_kesten
+LumpingBound
+lumping_matrices
+coarsen_operator
+kemeny_snell_defect
+bauer_fike_bound
+lumping_error
+```
+
+## Surrogate and coarsening fidelity seam
+
+[`CoarseningBound`](@ref) is a lightweight, Catlab-free fidelity certificate that ecological
+model packages can emit and compose by the triangle inequality, feeding directly into
+[`derivation_ledger`](@ref) and downstream decision-loss bounds.
+
+```@docs
+CoarseningBound
+coarsening_bound
+compose_bounds
+```
+
+## Provenance ledger and naturality harness
+
+```@docs
+DerivationEvent
+ModelLedger
+derivation_events
+derivation_ledger
+record_event
+merge_ledgers
+total_error_bound
+verification_summary
+ledger_dict
+ledger_markdown
+NaturalityStep
+NaturalityCase
+NaturalityReport
+naturality_steps
+check_naturality
+```

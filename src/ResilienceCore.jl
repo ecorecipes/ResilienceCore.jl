@@ -14,8 +14,8 @@ shared core of the ecorecipes projection-model packages.
 module ResilienceCore
 
 using Dates: Dates, DateTime, @dateformat_str
-using LinearAlgebra: I, Diagonal, Symmetric, eigen, eigmax, eigvals, inv, issuccess, kron, lu, norm, opnorm, svdvals,
-                     sylvester, tr
+using LinearAlgebra: I, Diagonal, Symmetric, dot, eigen, eigmax, eigvals, inv, issuccess, kron, lu, mul!, norm, opnorm,
+                     svdvals, sylvester, tr
 using Random: Random, AbstractRNG
 using StructuredPopulationCore: AbstractTimeSemantics, ContinuousTime, DiscreteTime, ContinuousDomain, DiscreteDomain,
                                 step_size, n_states
@@ -40,6 +40,10 @@ export DERIVATION_LEDGER_SCHEMA, VALID_VERIFICATION_TIERS
 export DerivationEvent, ModelLedger, derivation_events, derivation_ledger, record_event,
        merge_ledgers, total_error_bound, verification_summary, ledger_dict, ledger_markdown
 export NaturalityStep, NaturalityCase, NaturalityReport, naturality_steps, check_naturality
+export kronecker_spectrum, stratified_growth_rate, stratified_resilience
+export tuljapurkar_growth_rate, furstenberg_kesten
+export LumpingBound, lumping_matrices, coarsen_operator, kemeny_snell_defect, bauer_fike_bound, lumping_error
+export VALID_COARSENING_METRICS, CoarseningBound, coarsening_bound, compose_bounds
 
 include("operators.jl")
 include("spectral.jl")
@@ -54,5 +58,7 @@ include("linearise.jl")
 include("profile.jl")
 include("audit.jl")
 include("naturality.jl")
+include("lumping.jl")
+include("surrogate.jl")
 
 end
