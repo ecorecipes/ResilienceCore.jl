@@ -12,4 +12,6 @@ using StructuredPopulationCore: StructuredPopulationCore
     include("test_linearise.jl")
     include("test_affine_periodic.jl")
     include("test_signs.jl")
+    include("test_audit.jl")
+    include("test_naturality.jl")
 end

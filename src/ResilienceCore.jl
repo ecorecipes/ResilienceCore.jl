@@ -13,6 +13,7 @@ shared core of the ecorecipes projection-model packages.
 """
 module ResilienceCore
 
+using Dates: Dates, DateTime, @dateformat_str
 using LinearAlgebra: I, Diagonal, Symmetric, eigen, eigmax, eigvals, inv, issuccess, kron, lu, norm, opnorm, svdvals,
                      sylvester, tr
 using Random: Random, AbstractRNG
@@ -35,6 +36,10 @@ export mesh_weights, affine_equilibrium, periodic_generator
 export PerturbationOptions, global_mortality_tolerance, local_mortality_tolerances, press_response, removal_responses,
        extinction_tolerance, global_press_response, local_press_responses
 export jacobian_profile, stability_profile
+export DERIVATION_LEDGER_SCHEMA, VALID_VERIFICATION_TIERS
+export DerivationEvent, ModelLedger, derivation_events, derivation_ledger, record_event,
+       merge_ledgers, total_error_bound, verification_summary, ledger_dict, ledger_markdown
+export NaturalityStep, NaturalityCase, NaturalityReport, naturality_steps, check_naturality
 
 include("operators.jl")
 include("spectral.jl")
@@ -47,5 +52,7 @@ include("applicable.jl")
 include("community.jl")
 include("linearise.jl")
 include("profile.jl")
+include("audit.jl")
+include("naturality.jl")
 
 end
