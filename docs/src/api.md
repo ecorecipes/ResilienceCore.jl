@@ -181,7 +181,7 @@ lumping_error
 
 ## Surrogate and coarsening fidelity seam
 
-[`CoarseningBound`](@ref) is a lightweight, Catlab-free fidelity certificate that ecological
+[`CoarseningBound`](@ref) is a lightweight fidelity certificate that ecological
 model packages can emit and compose by the triangle inequality, feeding directly into
 [`derivation_ledger`](@ref) and downstream decision-loss bounds.
 

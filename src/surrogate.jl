@@ -11,7 +11,7 @@ const VALID_COARSENING_METRICS = (:tv, :l1, :wasserstein, :spectral)
 """
     CoarseningBound(fine_model, coarse_model, error_bound, metric, method, witness, note)
 
-A Catlab-free fidelity certificate recording a nonnegative upper bound `error_bound` on the
+A lightweight fidelity certificate recording a nonnegative upper bound `error_bound` on the
 discrepancy introduced by replacing `fine_model` with `coarse_model`:
 
 - `fine_model::Symbol`: name of the reference / fine model.
