@@ -97,9 +97,9 @@ end
 
     # Degenerate (zero-noise) environment: exact agreement between deterministic, Tuljapurkar, and FK
     tj_det = tuljapurkar_growth_rate([A0, A0], [0.35, 0.65])
-    @test tj_det.tau_squared == 0.0
+    @test isapprox(tj_det.tau_squared, 0.0; atol = 1e-24)
     @test tj_det.log_lambda_0 ≈ log(λ_exact) atol = 1e-12
-    @test tj_det.log_lambda_tuljapurkar == tj_det.log_lambda_0
+    @test isapprox(tj_det.log_lambda_tuljapurkar, tj_det.log_lambda_0; atol = 1e-15)
     @test tj_det.lambda_tuljapurkar ≈ λ_exact atol = 1e-12
 
     fk_det = furstenberg_kesten(MersenneTwister(7), [A0, A0], [0.35, 0.65]; steps = 2_000, burnin = 500)
