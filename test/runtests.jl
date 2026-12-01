@@ -15,4 +15,5 @@ using StructuredPopulationCore: StructuredPopulationCore
     include("test_audit.jl")
     include("test_naturality.jl")
     include("test_lumping_surrogate.jl")
+    include("test_b5_transient_recovery.jl")
 end

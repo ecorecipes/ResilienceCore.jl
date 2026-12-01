@@ -18,13 +18,13 @@
     # the same time grid: amplification and median metrics agree exactly
     dt = 0.1
     map01 = DiscreteJacobian(exp(J * dt), B)
-    Af, tf = max_amplification(flow; dt = dt)
+    Af, tf = max_amplification(flow; dt=dt)
     Am, km = max_amplification(map01)
     @test Af ≈ Am && tf ≈ km * dt
-    Mf, Mtf = median_max_amplification(flow, C; dt = dt)
+    Mf, Mtf = median_max_amplification(flow, C; dt=dt)
     Mm, Mkm = median_max_amplification(map01, C)
     @test Mf ≈ Mm && Mtf ≈ Mkm * dt
-    @test median_resilience(flow, C; dt = dt) ≈ median_resilience(map01, C) / dt rtol = 1e-10
+    @test median_resilience(flow, C; dt=dt) ≈ median_resilience(map01, C) / dt rtol = 1e-10
 
     # press responses: the Euler map x′ = x + Δt f(x) has the same equilibrium response
     euler = DiscreteJacobian(I + Δt * J)
@@ -46,6 +46,6 @@
 
     # dense and iterative invariability agree
     R = [-3.0 1.0 0.5 0.0; 0.2 -2.0 0.0 1.0; 0.0 0.3 -4.0 0.2; 0.1 0.0 0.4 -2.5]
-    @test stochastic_invariability(ContinuousJacobian(R); dense_max = 0) ≈
+    @test stochastic_invariability(ContinuousJacobian(R); dense_max=0) ≈
           stochastic_invariability(ContinuousJacobian(R)) rtol = 1e-6
 end

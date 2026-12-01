@@ -21,7 +21,8 @@ abstract type LinearisedDynamics{T<:AbstractTimeSemantics} end
 timesemantics(::LinearisedDynamics{T}) where {T} = T()
 
 function checksquare(M, name)
-    size(M, 1) == size(M, 2) || throw(ArgumentError("$name must be square, got size $(size(M))"))
+    size(M, 1) == size(M, 2) ||
+        throw(ArgumentError("$name must be square, got size $(size(M))"))
     return size(M, 1)
 end
 
@@ -38,7 +39,8 @@ abundances) is needed only for the median metrics, whose default pulses are prop
 struct EquilibriumJacobian{T<:AbstractTimeSemantics} <: LinearisedDynamics{T}
     J::Matrix{Float64}
     equilibrium::Vector{Float64}
-    function EquilibriumJacobian{T}(J::AbstractMatrix, equilibrium::AbstractVector = Float64[]) where {T<:AbstractTimeSemantics}
+    function EquilibriumJacobian{T}(J::AbstractMatrix,
+                                    equilibrium::AbstractVector=Float64[]) where {T<:AbstractTimeSemantics}
         n = checksquare(J, "J")
         isempty(equilibrium) || length(equilibrium) == n ||
             throw(ArgumentError("equilibrium has $(length(equilibrium)) entries for a $n × $n Jacobian"))
@@ -66,7 +68,8 @@ model.
 struct ProjectionOperator{T<:AbstractTimeSemantics} <: LinearisedDynamics{T}
     A::Matrix{Float64}
     weights::Vector{Float64}
-    function ProjectionOperator{T}(A::AbstractMatrix; weights::AbstractVector = ones(size(A, 1))) where {T<:AbstractTimeSemantics}
+    function ProjectionOperator{T}(A::AbstractMatrix;
+                                   weights::AbstractVector=ones(size(A, 1))) where {T<:AbstractTimeSemantics}
         n = checksquare(A, "A")
         length(weights) == n && all(>(0), weights) ||
             throw(ArgumentError("weights must be $n positive numbers"))
@@ -95,7 +98,9 @@ weights(op::ProjectionOperator) = op.weights
 
 # the same kind of operator with another matrix
 rebuild(op::EquilibriumJacobian{T}, M) where {T} = EquilibriumJacobian{T}(M, op.equilibrium)
-rebuild(op::ProjectionOperator{T}, M) where {T} = ProjectionOperator{T}(M; weights = op.weights)
+function rebuild(op::ProjectionOperator{T}, M) where {T}
+    return ProjectionOperator{T}(M; weights=op.weights)
+end
 
 """
     PeriodicOperator(parts)
@@ -107,10 +112,13 @@ applied in turn, all of the same kind. Its metrics are those of the period map
 struct PeriodicOperator{K<:LinearisedDynamics{DiscreteTime}}
     parts::Vector{K}
     function PeriodicOperator(parts::AbstractVector{K}) where {K<:LinearisedDynamics{DiscreteTime}}
-        isempty(parts) && throw(ArgumentError("a periodic operator needs at least one part"))
-        isconcretetype(K) || throw(ArgumentError("all parts must be operators of the same kind, got $K"))
+        isempty(parts) &&
+            throw(ArgumentError("a periodic operator needs at least one part"))
+        isconcretetype(K) ||
+            throw(ArgumentError("all parts must be operators of the same kind, got $K"))
         n = size(operator(first(parts)), 1)
-        all(p -> size(operator(p), 1) == n, parts) || throw(ArgumentError("all parts must have the same size"))
+        all(p -> size(operator(p), 1) == n, parts) ||
+            throw(ArgumentError("all parts must have the same size"))
         return new{K}(collect(parts))
     end
 end
@@ -127,8 +135,11 @@ period(p::PeriodicOperator) = length(p.parts)
 
 The period map `A_p ⋯ A₂ A₁`, as an operator of the same kind as the parts.
 """
-monodromy(p::PeriodicOperator) =
-    rebuild(first(p.parts), foldl((M, part) -> operator(part) * M, p.parts[2:end]; init = operator(first(p.parts))))
+function monodromy(p::PeriodicOperator)
+    return rebuild(first(p.parts),
+                   foldl((M, part) -> operator(part) * M, p.parts[2:end];
+                         init=operator(first(p.parts))))
+end
 
 """
     MarkovKernel(P)
@@ -142,7 +153,7 @@ struct MarkovKernel
     P::Matrix{Float64}
     function MarkovKernel(P::AbstractMatrix)
         checksquare(P, "P")
-        all(≥(0), P) && all(r -> isapprox(sum(r), 1; atol = 1e-10), eachrow(P)) ||
+        all(≥(0), P) && all(r -> isapprox(sum(r), 1; atol=1e-10), eachrow(P)) ||
             throw(ArgumentError("P must be non-negative with rows summing to 1"))
         return new(Matrix{Float64}(P))
     end

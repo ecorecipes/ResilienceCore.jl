@@ -5,6 +5,7 @@ authors = ["Simon Frost"]
 
 [deps]
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 StructuredPopulationCore = "33358fd2-7d60-4541-bded-caea801370e0"
@@ -14,6 +15,7 @@ ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 
 [sources]
+EcologicalInterfaces = {url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
 StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/ProjectionModels.jl"}
 
 [extensions]
@@ -22,6 +24,7 @@ ResilienceCoreSciMLBaseExt = "SciMLBase"
 
 [compat]
 Dates = "1"
+EcologicalInterfaces = "0.1"
 ForwardDiff = "0.10, 1"
 LinearAlgebra = "1"
 Random = "1"

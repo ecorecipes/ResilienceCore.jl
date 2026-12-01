@@ -13,8 +13,10 @@ function Logistic(r, K, d, m, present)
 end
 ResilienceCore.state(c::Logistic) = c.x
 ResilienceCore.present_species(c::Logistic) = findall(c.present)
-ResilienceCore.with_mortality(c::Logistic, f; newton = true, steady = nothing) = Logistic(c.r, c.K, c.d, f, c.present)
-function ResilienceCore.without_species(c::Logistic, i; steady = nothing)
+function ResilienceCore.with_mortality(c::Logistic, f; newton=true, steady=nothing)
+    return Logistic(c.r, c.K, c.d, f, c.present)
+end
+function ResilienceCore.without_species(c::Logistic, i; steady=nothing)
     p = copy(c.present)
     p[i] = false
     return Logistic(c.r, c.K, c.d, ones(length(c.r)), p)
@@ -28,11 +30,13 @@ ResilienceCore.jacobian(c::Logistic) = Diagonal(-(c.r .* c.x ./ c.K)[c.present])
 
     # global tolerance: the first extinction is at the smallest multiplier ≥ min rᵢ/dᵢ on the grid
     opts = PerturbationOptions()
-    kexp = findfirst(k -> (opts.global_start + opts.step * k) * maximum(d ./ r) ≥ 1, 0:2000) - 1
+    kexp = findfirst(k -> (opts.global_start + opts.step * k) * maximum(d ./ r) ≥ 1,
+                     0:2000) - 1
     @test global_mortality_tolerance(c) ≈ opts.global_start + opts.step * kexp
     # local tolerances: species i dies at the smallest 1 + step k ≥ rᵢ/dᵢ
     loc = local_mortality_tolerances(c)
-    @test loc ≈ [opts.step * findfirst(k -> (1 + opts.step * k) * d[i] ≥ r[i], 1:2000) for i in 1:3]
+    @test loc ≈ [opts.step * findfirst(k -> (1 + opts.step * k) * d[i] ≥ r[i], 1:2000)
+                 for i in 1:3]
 
     # a 10% press on everyone: each xᵢ falls by Kᵢ · 0.1 dᵢ/rᵢ
     rel, l1, lost = press_response(c, fill(1.1, 3))
@@ -65,7 +69,8 @@ end
     # the Jacobian part: J = −diag(a), so every quantity is known in closed form
     a = r .* c.x ./ K
     jp = jacobian_profile(linearise(c))
-    @test keys(jp) == (:R0, :Is, :Amax, :tmax, :Rinf, :MR0, :MAmax, :Mtmax, :MRinf, :S, :mean_sij)
+    @test keys(jp) ==
+          (:R0, :Is, :Amax, :tmax, :Rinf, :MR0, :MAmax, :Mtmax, :MRinf, :S, :mean_sij)
     @test jp.R0 ≈ -minimum(a) && jp.Rinf ≈ minimum(a) && jp.Is ≈ minimum(a)
     @test jp.Amax == 1 && jp.tmax == 0 && jp.MAmax == 1
     @test jp.S ≈ sum(1 ./ a) && jp.mean_sij ≈ sum(1 ./ a) / 9
@@ -77,7 +82,8 @@ end
     prof = stability_profile(c)
     @test length(prof) == 27
     @test prof[keys(jp)] == jp
-    @test prof.TM == global_mortality_tolerance(c) && prof.min_TM == minimum(local_mortality_tolerances(c))
+    @test prof.TM == global_mortality_tolerance(c) &&
+          prof.min_TM == minimum(local_mortality_tolerances(c))
     @test prof.mean_TM ≈ sum(local_mortality_tolerances(c)) / 3
     @test prof.mean_CE == 0 && prof.max_CE == 0 && prof.TE ≈ 2 / 3   # independent species
     @test prof.RM ≈ sum(drop) / B && prof.SM ≈ sum(drop) / B

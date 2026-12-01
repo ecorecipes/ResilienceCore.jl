@@ -33,20 +33,21 @@ end
 
 @testset "integral projection kernels: weighted norms make metrics mesh-independent" begin
     φ(z) = exp(-z^2 / 2) / sqrt(2π)
-    K(y, x) = (0.3 + 0.6x) * φ((y - 0.2 - 0.7x) / 0.1) / 0.1 + 2x^2 * φ((y - 0.1) / 0.05) / 0.05
+    K(y, x) = (0.3 + 0.6x) * φ((y - 0.2 - 0.7x) / 0.1) / 0.1 +
+              2x^2 * φ((y - 0.1) / 0.05) / 0.05
     function discretise(edges)
         mid = (edges[1:(end - 1)] .+ edges[2:end]) ./ 2
         h = diff(edges)
         A = [K(y, x) * hx for y in mid, (x, hx) in zip(mid, h)]   # n(yᵢ) ≈ Σⱼ K(yᵢ, xⱼ) hⱼ n(xⱼ)
         return A, h
     end
-    Au, hu = discretise(range(0, 1; length = 401))
-    An, hn = discretise(range(0, 1; length = 401) .^ 2)              # mesh concentrated near 0
-    uniform = ProjectionMatrix(Au; weights = hu)
-    nonuniform = ProjectionMatrix(An; weights = hn)
+    Au, hu = discretise(range(0, 1; length=401))
+    An, hn = discretise(range(0, 1; length=401) .^ 2)              # mesh concentrated near 0
+    uniform = ProjectionMatrix(Au; weights=hu)
+    nonuniform = ProjectionMatrix(An; weights=hn)
     @test growth_rate(nonuniform) ≈ growth_rate(uniform) rtol = 1e-2
     @test reactivity(nonuniform) ≈ reactivity(uniform) rtol = 2e-2
     @test max_amplification(nonuniform)[1] ≈ max_amplification(uniform)[1] rtol = 2e-2
     # without the mesh weights the population size is miscounted and the metric moves
-    @test !isapprox(reactivity(ProjectionMatrix(An)), reactivity(uniform); rtol = 5e-2)
+    @test !isapprox(reactivity(ProjectionMatrix(An)), reactivity(uniform); rtol=5e-2)
 end

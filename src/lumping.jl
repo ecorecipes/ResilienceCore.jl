@@ -30,7 +30,7 @@ function _validate_stochastic_env(As::AbstractVector{<:AbstractMatrix},
         p[k] = v
     end
     s = sum(p)
-    isapprox(s, 1.0; atol = 1e-8) ||
+    isapprox(s, 1.0; atol=1e-8) ||
         throw(ArgumentError("probabilities must sum to 1, got sum(probs) = $s"))
     p ./= s
     return mats, p, n
@@ -96,7 +96,7 @@ Both `A_local` and `D` must be square matrices. Exact algebraic multiplicities a
 via Schur triangularisation even when `A_local` or `D` is non-diagonalisable.
 """
 function kronecker_spectrum(A_local::AbstractMatrix, D::AbstractMatrix;
-                            continuous::Bool = false)
+                            continuous::Bool=false)
     A = _as_square_float_matrix(A_local, "A_local")
     Dm = _as_square_float_matrix(D, "D")
     (isempty(A) || isempty(Dm)) && return ComplexF64[]
@@ -131,7 +131,7 @@ computed from the factored spectra of `A_local` and `D` and matching [`growth_ra
   `growth_rate(Generator(kron(D, I) + kron(I, A_local)))`.
 """
 function stratified_growth_rate(A_local::AbstractMatrix, D::AbstractMatrix;
-                                continuous::Bool = false)
+                                continuous::Bool=false)
     A = _as_square_float_matrix(A_local, "A_local")
     Dm = _as_square_float_matrix(D, "D")
     (isempty(A) || isempty(Dm)) && throw(ArgumentError("A_local and D must be non-empty"))
@@ -155,7 +155,7 @@ convention (larger is more resilient; negative is unstable):
   matching `resilience(DiscreteJacobian(kron(D, A_local)))`.
 """
 function stratified_resilience(A_local::AbstractMatrix, D::AbstractMatrix;
-                               continuous::Bool = true)
+                               continuous::Bool=true)
     A = _as_square_float_matrix(A_local, "A_local")
     Dm = _as_square_float_matrix(D, "D")
     (isempty(A) || isempty(Dm)) && throw(ArgumentError("A_local and D must be non-empty"))
@@ -227,10 +227,10 @@ function tuljapurkar_growth_rate(As::AbstractVector{<:AbstractMatrix},
 
     log_λ0 = log(λ0)
     log_λ_tulj = log_λ0 - tau_sq / (2.0 * λ0 * λ0)
-    return (log_lambda_0 = log_λ0,
-            log_lambda_tuljapurkar = log_λ_tulj,
-            lambda_tuljapurkar = exp(log_λ_tulj),
-            tau_squared = tau_sq)
+    return (log_lambda_0=log_λ0,
+            log_lambda_tuljapurkar=log_λ_tulj,
+            lambda_tuljapurkar=exp(log_λ_tulj),
+            tau_squared=tau_sq)
 end
 
 """
@@ -247,9 +247,9 @@ Returns a `NamedTuple` with fields `(log_lambda_s, lambda_s, se)`.
 function furstenberg_kesten(rng::AbstractRNG,
                             As::AbstractVector{<:AbstractMatrix},
                             probs::AbstractVector{<:Real};
-                            steps::Integer = 20_000,
-                            burnin::Integer = 1_000,
-                            batches::Integer = 20)
+                            steps::Integer=20_000,
+                            burnin::Integer=1_000,
+                            batches::Integer=20)
     mats, p, n = _validate_stochastic_env(As, probs)
     steps >= 1 || throw(ArgumentError("steps must be >= 1, got $steps"))
     burnin >= 0 || throw(ArgumentError("burnin must be >= 0, got $burnin"))
@@ -266,7 +266,7 @@ function furstenberg_kesten(rng::AbstractRNG,
         k = min(searchsortedfirst(cdf, rand(rng)), n_mats)
         mul!(u_next, mats[k], u)
         s = norm(u_next)
-        s == 0.0 && return (log_lambda_s = -Inf, lambda_s = 0.0, se = 0.0)
+        s == 0.0 && return (log_lambda_s=-Inf, lambda_s=0.0, se=0.0)
         @. u = u_next / s
     end
 
@@ -283,7 +283,7 @@ function furstenberg_kesten(rng::AbstractRNG,
             k = min(searchsortedfirst(cdf, rand(rng)), n_mats)
             mul!(u_next, mats[k], u)
             s = norm(u_next)
-            s == 0.0 && return (log_lambda_s = -Inf, lambda_s = 0.0, se = 0.0)
+            s == 0.0 && return (log_lambda_s=-Inf, lambda_s=0.0, se=0.0)
             batch_sum += log(s)
             @. u = u_next / s
         end
@@ -299,9 +299,9 @@ function furstenberg_kesten(rng::AbstractRNG,
         var_b = sum((m - mean_b)^2 for m in batch_means) / (B - 1)
         sqrt(var_b / B)
     end
-    return (log_lambda_s = log_λs,
-            lambda_s = exp(log_λs),
-            se = se)
+    return (log_lambda_s=log_λs,
+            lambda_s=exp(log_λs),
+            se=se)
 end
 
 function furstenberg_kesten(As::AbstractVector{<:AbstractMatrix},
@@ -402,7 +402,7 @@ lumping_matrices(groups, weights)`.
 """
 function coarsen_operator(A::AbstractMatrix,
                           groups::AbstractVector{<:AbstractVector{<:Integer}},
-                          weights::AbstractVector{<:Real} = ones(size(A, 1)))
+                          weights::AbstractVector{<:Real}=ones(size(A, 1)))
     n = checksquare(A, "A")
     length(weights) == n ||
         throw(ArgumentError("length(weights) = $(length(weights)) must match size(A, 1) = $n"))
@@ -423,7 +423,7 @@ The 2-argument form uses uniform weights `ones(size(A, 1))`.
 function kemeny_snell_defect(A::AbstractMatrix,
                              groups::AbstractVector{<:AbstractVector{<:Integer}},
                              weights::AbstractVector{<:Real};
-                             p::Real = Inf)
+                             p::Real=Inf)
     n = checksquare(A, "A")
     length(weights) == n ||
         throw(ArgumentError("length(weights) = $(length(weights)) must match size(A, 1) = $n"))
@@ -435,8 +435,8 @@ end
 
 function kemeny_snell_defect(A::AbstractMatrix,
                              groups::AbstractVector{<:AbstractVector{<:Integer}};
-                             p::Real = Inf)
-    return kemeny_snell_defect(A, groups, ones(size(A, 1)); p = p)
+                             p::Real=Inf)
+    return kemeny_snell_defect(A, groups, ones(size(A, 1)); p=p)
 end
 
 """
@@ -449,7 +449,7 @@ Bauer–Fike spectral perturbation bound `κ_p(V) * ‖E‖_p` for a diagonalisa
 Returns `Inf` when `A` is non-diagonalisable or its eigenvector matrix `V` is numerically
 singular.
 """
-function bauer_fike_bound(A::AbstractMatrix, E::AbstractMatrix; p::Real = 2)
+function bauer_fike_bound(A::AbstractMatrix, E::AbstractMatrix; p::Real=2)
     n = checksquare(A, "A")
     checksquare(E, "E")
     size(E) == (n, n) ||
@@ -475,7 +475,7 @@ function bauer_fike_bound(A::AbstractMatrix, E::AbstractMatrix; p::Real = 2)
     cond_p = if p == 2
         sv[1] / sv[end]
     else
-        F_lu = lu(V; check = false)
+        F_lu = lu(V; check=false)
         issuccess(F_lu) || return Inf
         Vinv = inv(F_lu)
         Float64(opnorm(V, p) * opnorm(Vinv, p))
@@ -504,9 +504,9 @@ Analyse measure-weighted lumping `A_coarse = S A W_π` of a square operator `A` 
 """
 function lumping_error(A::AbstractMatrix,
                        groups::AbstractVector{<:AbstractVector{<:Integer}},
-                       weights::AbstractVector{<:Real} = ones(size(A, 1));
-                       p::Real = 2,
-                       pf_tol::Real = 1e-10)
+                       weights::AbstractVector{<:Real}=ones(size(A, 1));
+                       p::Real=2,
+                       pf_tol::Real=1e-10)
     n = checksquare(A, "A")
     length(weights) == n ||
         throw(ArgumentError("length(weights) = $(length(weights)) must match size(A, 1) = $n"))
@@ -526,7 +526,7 @@ function lumping_error(A::AbstractMatrix,
     # Minimal strongly-lumpable perturbation: A_lump = A - W * defect_mat satisfies
     # S * A_lump = A_coarse * S, so σ(A_coarse) ⊆ σ(A_lump) = σ(A + E_lump).
     E_lump = -(W * defect_mat)
-    bf_bound = bauer_fike_bound(A_mat, E_lump; p = p)
+    bf_bound = bauer_fike_bound(A_mat, E_lump; p=p)
 
     scale = max(1.0, fine_λ)
     w_norm = norm(w)
@@ -538,16 +538,14 @@ function lumping_error(A::AbstractMatrix,
 end
 
 function _json_safe(lb::LumpingBound)
-    return Dict{String,Any}(
-        "fine_lambda" => lb.fine_lambda,
-        "coarse_lambda" => lb.coarse_lambda,
-        "lambda_error" => lb.lambda_error,
-        "kemeny_snell_defect" => lb.kemeny_snell_defect,
-        "bauer_fike_bound" => lb.bauer_fike_bound,
-        "exact_pf_invariant" => lb.exact_pf_invariant,
-        "groups" => _json_safe(lb.groups),
-        "weights" => _json_safe(lb.weights),
-    )
+    return Dict{String,Any}("fine_lambda" => lb.fine_lambda,
+                            "coarse_lambda" => lb.coarse_lambda,
+                            "lambda_error" => lb.lambda_error,
+                            "kemeny_snell_defect" => lb.kemeny_snell_defect,
+                            "bauer_fike_bound" => lb.bauer_fike_bound,
+                            "exact_pf_invariant" => lb.exact_pf_invariant,
+                            "groups" => _json_safe(lb.groups),
+                            "weights" => _json_safe(lb.weights))
 end
 
 """
@@ -557,32 +555,30 @@ Emit a `:coarsen` [`DerivationEvent`](@ref) recording the measure-weighted lumpi
 with `error_bound = lb.kemeny_snell_defect` and full structural witness.
 """
 function derivation_events(lb::LumpingBound;
-                           fine_model::Symbol = :fine,
-                           coarse_model::Symbol = :coarse,
-                           note::AbstractString = "")
-    witness = Dict{Symbol,Any}(
-        :groups => [copy(g) for g in lb.groups],
-        :weights => copy(lb.weights),
-        :fine_lambda => lb.fine_lambda,
-        :coarse_lambda => lb.coarse_lambda,
-        :lambda_error => lb.lambda_error,
-        :kemeny_snell_defect => lb.kemeny_snell_defect,
-        :bauer_fike_bound => lb.bauer_fike_bound,
-        :exact_pf_invariant => lb.exact_pf_invariant,
-    )
+                           fine_model::Symbol=:fine,
+                           coarse_model::Symbol=:coarse,
+                           note::AbstractString="")
+    witness = Dict{Symbol,Any}(:groups => [copy(g) for g in lb.groups],
+                               :weights => copy(lb.weights),
+                               :fine_lambda => lb.fine_lambda,
+                               :coarse_lambda => lb.coarse_lambda,
+                               :lambda_error => lb.lambda_error,
+                               :kemeny_snell_defect => lb.kemeny_snell_defect,
+                               :bauer_fike_bound => lb.bauer_fike_bound,
+                               :exact_pf_invariant => lb.exact_pf_invariant)
     summary_note = isempty(note) ?
-        "measure-weighted lumping ($(length(lb.weights)) -> $(length(lb.groups)) states; " *
-        "kemeny_snell_defect=$(lb.kemeny_snell_defect), lambda_error=$(lb.lambda_error), " *
-        "exact_pf_invariant=$(lb.exact_pf_invariant))" :
-        String(note)
+                   "measure-weighted lumping ($(length(lb.weights)) -> $(length(lb.groups)) states; " *
+                   "kemeny_snell_defect=$(lb.kemeny_snell_defect), lambda_error=$(lb.lambda_error), " *
+                   "exact_pf_invariant=$(lb.exact_pf_invariant))" :
+                   String(note)
     eb = (isfinite(lb.kemeny_snell_defect) && lb.kemeny_snell_defect >= 0.0) ?
          lb.kemeny_snell_defect : nothing
     ev = DerivationEvent(:coarsen, coarse_model;
-                         inputs = Symbol[fine_model],
-                         witness = witness,
-                         verification = :checked_runtime,
-                         error_bound = eb,
-                         note = summary_note)
+                         inputs=Symbol[fine_model],
+                         witness=witness,
+                         verification=:checked_runtime,
+                         error_bound=eb,
+                         note=summary_note)
     return DerivationEvent[ev]
 end
 
@@ -592,15 +588,13 @@ end
 Wrap [`derivation_events(lb)`](@ref) in a [`ModelLedger`](@ref) for `coarse_model`.
 """
 function derivation_ledger(lb::LumpingBound;
-                           fine_model::Symbol = :fine,
-                           coarse_model::Symbol = :coarse,
-                           note::AbstractString = "")
-    evs = derivation_events(lb; fine_model = fine_model, coarse_model = coarse_model, note = note)
-    meta = Dict{Symbol,Any}(
-        :source => :lumping_bound,
-        :n_fine => length(lb.weights),
-        :n_coarse => length(lb.groups),
-        :exact_pf_invariant => lb.exact_pf_invariant,
-    )
+                           fine_model::Symbol=:fine,
+                           coarse_model::Symbol=:coarse,
+                           note::AbstractString="")
+    evs = derivation_events(lb; fine_model=fine_model, coarse_model=coarse_model, note=note)
+    meta = Dict{Symbol,Any}(:source => :lumping_bound,
+                            :n_fine => length(lb.weights),
+                            :n_coarse => length(lb.groups),
+                            :exact_pf_invariant => lb.exact_pf_invariant)
     return ModelLedger(coarse_model, evs, meta)
 end

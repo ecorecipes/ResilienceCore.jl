@@ -16,7 +16,7 @@ sensitivity_matrix(op::EquilibriumJacobian{DiscreteTime}) = inv(I - op.J)
 Community sensitivity `Σᵢ |Σⱼ sᵢⱼ|` of the [`sensitivity_matrix`](@ref) (Domínguez-García et al.
 2019, SI eq. 15).
 """
-press_sensitivity(op::EquilibriumJacobian) = sum(abs, sum(sensitivity_matrix(op); dims = 2))
+press_sensitivity(op::EquilibriumJacobian) = sum(abs, sum(sensitivity_matrix(op); dims=2))
 
 """
     total_sensitivity(op)
@@ -37,8 +37,9 @@ variance response to white noise.
   equals the flow value times `Δt` for `J_d = exp(J Δt)`, `Δt → 0`. Dense only; `n` must be at
   most `dense_max`.
 """
-function stochastic_invariability(op::EquilibriumJacobian{ContinuousTime}; dense_max::Integer = 30, tol::Real = 1e-10,
-                                  maxiter::Integer = 2000)
+function stochastic_invariability(op::EquilibriumJacobian{ContinuousTime};
+                                  dense_max::Integer=30, tol::Real=1e-10,
+                                  maxiter::Integer=2000)
     J = op.J
     n = size(J, 1)
     if n ≤ dense_max
@@ -53,15 +54,17 @@ function stochastic_invariability(op::EquilibriumJacobian{ContinuousTime}; dense
         Z = sylvester(Jt, J, -Y)        # Jᵀ Z + Z J = Y
         λnew = norm(Z)
         X = Z ./ λnew
-        abs(λnew - λ) ≤ tol * λnew && (λ = λnew; break)
+        abs(λnew - λ) ≤ tol * λnew && (λ=λnew; break)
         λ = λnew
     end
     return 1 / (2sqrt(λ))
 end
-function stochastic_invariability(op::EquilibriumJacobian{DiscreteTime}; dense_max::Integer = 60)
+function stochastic_invariability(op::EquilibriumJacobian{DiscreteTime};
+                                  dense_max::Integer=60)
     J = op.J
     n = size(J, 1)
-    n ≤ dense_max || throw(ArgumentError("discrete-time invariability is computed densely; n = $n > dense_max = $dense_max"))
+    n ≤ dense_max ||
+        throw(ArgumentError("discrete-time invariability is computed densely; n = $n > dense_max = $dense_max"))
     return minimum(svdvals(I - kron(J, J))) / 2
 end
 
@@ -90,4 +93,6 @@ end
 
 Proportional sensitivities `eᵢⱼ = (aᵢⱼ/λ) ∂λ/∂aᵢⱼ`; they sum to one.
 """
-elasticity(op::ProjectionOperator{DiscreteTime}) = op.A .* growth_sensitivity(op) ./ growth_rate(op)
+function elasticity(op::ProjectionOperator{DiscreteTime})
+    return op.A .* growth_sensitivity(op) ./ growth_rate(op)
+end

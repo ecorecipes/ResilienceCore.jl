@@ -29,6 +29,26 @@ reactivity
 propagator
 amplification_envelope
 max_amplification
+attenuation_envelope
+first_step_amplification
+first_step_attenuation
+max_attenuation
+upper_inertia
+lower_inertia
+case_attenuation
+case_inertia
+transient_summary
+```
+
+## Recovery debt and trajectory resilience
+
+```@docs
+RecoveryDebtResult
+RecoveryTrajectory
+recovery_debt
+resistance_index
+recovery_rate
+recovery_time
 ```
 
 ## Median metrics

@@ -101,7 +101,8 @@ end
 # jump that causes no extinction would cause none if taken in smaller steps.
 function first_extinction(c, factors::Function, k0::Integer, opts::PerturbationOptions)
     n0 = richness(c)
-    attempt(base, k) = (t = with_mortality(base, factors(k); steady = opts.steady); (richness(t) == n0, t))
+    attempt(base, k) = (t=with_mortality(base, factors(k); steady=opts.steady);
+                        (richness(t) == n0, t))
     ok, cur = attempt(c, k0)
     ok || return k0
     lo, jump = k0, max(opts.coarse, 1)
@@ -127,7 +128,7 @@ The mortality multiplier `global_start + step k` (k = 0, 1, …), applied to eve
 which the first extinction occurs (Wootton & Stouffer 2016). `NaN` if none occurs within
 `max_steps`.
 """
-function global_mortality_tolerance(c; options::PerturbationOptions = PerturbationOptions())
+function global_mortality_tolerance(c; options::PerturbationOptions=PerturbationOptions())
     S = length(state(c))
     f(k) = options.global_start + options.step * k
     k = first_extinction(c, k -> fill(f(k), S), 0, options)
@@ -140,11 +141,11 @@ end
 For each species present, the smallest relative increase `step k` (k = 1, 2, …) in its own
 mortality that causes any extinction, in the order of [`present_species`](@ref).
 """
-function local_mortality_tolerances(c; options::PerturbationOptions = PerturbationOptions())
+function local_mortality_tolerances(c; options::PerturbationOptions=PerturbationOptions())
     S = length(state(c))
     out = Float64[]
     for i in present_species(c)
-        factors(k) = (f = ones(S); f[i] = 1 + options.step * k; f)
+        factors(k) = (f=ones(S); f[i]=1 + options.step * k; f)
         k = first_extinction(c, factors, 1, options)
         push!(out, k === nothing ? NaN : options.step * k)
     end
@@ -159,9 +160,10 @@ and return `(relative_change, l1_change, extinctions)`. These are `(B₀ − B�
 abundance, the L1 norm of the species-wise change divided by `B₀`, and the number of species
 lost.
 """
-function press_response(c, factors::AbstractVector; options::PerturbationOptions = PerturbationOptions(),
-                        newton::Bool = true)
-    p = with_mortality(c, factors; newton = newton, steady = options.steady)
+function press_response(c, factors::AbstractVector;
+                        options::PerturbationOptions=PerturbationOptions(),
+                        newton::Bool=true)
+    p = with_mortality(c, factors; newton=newton, steady=options.steady)
     x0, x = state(c), state(p)
     B0 = sum(x0)
     return ((B0 - sum(x)) / B0, sum(abs, x0 .- x) / B0, richness(c) - richness(p))
@@ -174,14 +176,16 @@ Remove each species present in turn and move to the new steady state. Returns a 
 `(survivors, relative, l1)`: the number of species left (at most N − 1) and the relative and
 L1 changes in abundance, as in [`press_response`](@ref).
 """
-function removal_responses(c; options::PerturbationOptions = PerturbationOptions())
+function removal_responses(c; options::PerturbationOptions=PerturbationOptions())
     out = NamedTuple{(:survivors, :relative, :l1),Tuple{Int,Float64,Float64}}[]
     x0 = state(c)
     B0 = sum(x0)
     for i in present_species(c)
-        r = without_species(c, i; steady = options.steady)
+        r = without_species(c, i; steady=options.steady)
         x = state(r)
-        push!(out, (survivors = richness(r), relative = (B0 - sum(x)) / B0, l1 = sum(abs, x0 .- x) / B0))
+        push!(out,
+              (survivors=richness(r), relative=(B0 - sum(x)) / B0,
+               l1=sum(abs, x0 .- x) / B0))
     end
     return out
 end
@@ -193,17 +197,21 @@ Robustness (Dunne et al. 2002): the number of random primary removals, each foll
 return to steady state, needed before at most half of the original species remain, averaged
 over `options.sequences` random sequences.
 """
-function extinction_tolerance(rng::AbstractRNG, c; options::PerturbationOptions = PerturbationOptions())
+function extinction_tolerance(rng::AbstractRNG, c;
+                              options::PerturbationOptions=PerturbationOptions())
     n0 = richness(c)
     total = 0
     for _ in 1:options.sequences
         cur, removed = c, 0
         while richness(cur) > n0 / 2
-            cur = without_species(cur, rand(rng, present_species(cur)); steady = options.steady)
+            cur = without_species(cur, rand(rng, present_species(cur));
+                                  steady=options.steady)
             removed += 1
         end
         total += removed
     end
     return total / options.sequences
 end
-extinction_tolerance(c; kwargs...) = extinction_tolerance(Random.default_rng(), c; kwargs...)
+function extinction_tolerance(c; kwargs...)
+    return extinction_tolerance(Random.default_rng(), c; kwargs...)
+end

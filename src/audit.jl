@@ -64,13 +64,13 @@ struct DerivationEvent
 end
 
 function DerivationEvent(kind::Symbol, target::Symbol;
-                         inputs::AbstractVector{Symbol} = Symbol[],
-                         witness = nothing,
-                         verification::Symbol = :unverified,
-                         error_bound::Union{Nothing,Real} = nothing,
-                         certificate::Union{Nothing,AbstractString} = nothing,
-                         note::AbstractString = "",
-                         time::DateTime = Dates.now())
+                         inputs::AbstractVector{Symbol}=Symbol[],
+                         witness=nothing,
+                         verification::Symbol=:unverified,
+                         error_bound::Union{Nothing,Real}=nothing,
+                         certificate::Union{Nothing,AbstractString}=nothing,
+                         note::AbstractString="",
+                         time::DateTime=Dates.now())
     return DerivationEvent(kind, target, inputs, witness, verification, error_bound,
                            certificate, note, time)
 end
@@ -112,8 +112,8 @@ struct ModelLedger
     metadata::Dict{Symbol,Any}
 
     function ModelLedger(model_name::Symbol,
-                         events::AbstractVector{DerivationEvent} = DerivationEvent[],
-                         metadata::AbstractDict = Dict{Symbol,Any}())
+                         events::AbstractVector{DerivationEvent}=DerivationEvent[],
+                         metadata::AbstractDict=Dict{Symbol,Any}())
         meta = Dict{Symbol,Any}(Symbol(k) => v for (k, v) in pairs(metadata))
         return new(model_name, collect(DerivationEvent, events), meta)
     end
@@ -140,7 +140,9 @@ Return the ordered provenance [`DerivationEvent`](@ref)s of `x`. Domain and cate
 packages add methods for their own model types.
 """
 derivation_events(l::ModelLedger) = copy(l.events)
-derivation_events(events::AbstractVector{DerivationEvent}) = collect(DerivationEvent, events)
+function derivation_events(events::AbstractVector{DerivationEvent})
+    return collect(DerivationEvent, events)
+end
 
 """
     derivation_ledger(x) -> ModelLedger
@@ -156,7 +158,8 @@ derivation_ledger(l::ModelLedger) = l
 Return a new [`ModelLedger`](@ref) with `event` appended; `ledger` is not mutated.
 """
 function record_event(ledger::ModelLedger, event::DerivationEvent)
-    return ModelLedger(ledger.model_name, vcat(ledger.events, [event]), copy(ledger.metadata))
+    return ModelLedger(ledger.model_name, vcat(ledger.events, [event]),
+                       copy(ledger.metadata))
 end
 
 """
@@ -168,7 +171,7 @@ concatenating their events in order, merging their metadata (with `metadata` ove
 and appending the composing `event`.
 """
 function merge_ledgers(name::Symbol, ledgers::AbstractVector{ModelLedger},
-                       event::DerivationEvent; metadata::AbstractDict = Dict{Symbol,Any}())
+                       event::DerivationEvent; metadata::AbstractDict=Dict{Symbol,Any}())
     evs = DerivationEvent[]
     meta = Dict{Symbol,Any}()
     for l in ledgers
@@ -189,7 +192,8 @@ Sum all finite nonnegative `error_bound` entries recorded in `ledger` (sub-addit
 composition of approximation bounds; returns `0.0` if no event carries an error bound).
 """
 function total_error_bound(ledger::ModelLedger)
-    return sum((e.error_bound for e in ledger.events if e.error_bound !== nothing); init = 0.0)
+    return sum((e.error_bound for e in ledger.events if e.error_bound !== nothing);
+               init=0.0)
 end
 
 """
@@ -212,8 +216,12 @@ _json_safe(x::Real) = Float64(x)
 _json_safe(x::DateTime) = Dates.format(x, dateformat"yyyy-mm-ddTHH:MM:SS.sss")
 _json_safe(x::AbstractVector) = Any[_json_safe(v) for v in x]
 _json_safe(x::Tuple) = Any[_json_safe(v) for v in x]
-_json_safe(x::AbstractDict) = Dict{String,Any}(String(k) => _json_safe(v) for (k, v) in pairs(x))
-_json_safe(x::NamedTuple) = Dict{String,Any}(String(k) => _json_safe(v) for (k, v) in pairs(x))
+function _json_safe(x::AbstractDict)
+    return Dict{String,Any}(String(k) => _json_safe(v) for (k, v) in pairs(x))
+end
+function _json_safe(x::NamedTuple)
+    return Dict{String,Any}(String(k) => _json_safe(v) for (k, v) in pairs(x))
+end
 _json_safe(x) = string(x)
 
 """
@@ -223,31 +231,28 @@ Convert `ledger` into a deterministic, JSON-ready dictionary under schema
 `"ecorecipes.derivation-ledger/1"`. Timestamps are omitted by default so serialisation is
 deterministic across runs (pass `include_timestamps = true` to include ISO-8601 timestamps).
 """
-function ledger_dict(ledger::ModelLedger; include_timestamps::Bool = false)
+function ledger_dict(ledger::ModelLedger; include_timestamps::Bool=false)
     summary = verification_summary(ledger)
     ev_dicts = Dict{String,Any}[]
     for e in ledger.events
-        d = Dict{String,Any}(
-            "kind" => String(e.kind),
-            "target" => String(e.target),
-            "inputs" => String[String(x) for x in e.inputs],
-            "verification" => String(e.verification),
-            "error_bound" => e.error_bound,
-            "certificate" => e.certificate,
-            "note" => e.note,
-        )
+        d = Dict{String,Any}("kind" => String(e.kind),
+                             "target" => String(e.target),
+                             "inputs" => String[String(x) for x in e.inputs],
+                             "verification" => String(e.verification),
+                             "error_bound" => e.error_bound,
+                             "certificate" => e.certificate,
+                             "note" => e.note)
         e.witness === nothing || (d["witness"] = _json_safe(e.witness))
         include_timestamps && (d["time"] = _json_safe(e.time))
         push!(ev_dicts, d)
     end
-    return Dict{String,Any}(
-        "schema" => DERIVATION_LEDGER_SCHEMA,
-        "model_name" => String(ledger.model_name),
-        "total_error_bound" => total_error_bound(ledger),
-        "verification_summary" => Dict{String,Int}(String(k) => v for (k, v) in pairs(summary)),
-        "metadata" => _json_safe(ledger.metadata),
-        "events" => ev_dicts,
-    )
+    return Dict{String,Any}("schema" => DERIVATION_LEDGER_SCHEMA,
+                            "model_name" => String(ledger.model_name),
+                            "total_error_bound" => total_error_bound(ledger),
+                            "verification_summary" => Dict{String,Int}(String(k) => v
+                                                                       for (k, v) in pairs(summary)),
+                            "metadata" => _json_safe(ledger.metadata),
+                            "events" => ev_dicts)
 end
 
 """
@@ -270,13 +275,15 @@ function ledger_markdown(ledger::ModelLedger)
             summary[:unverified], " unverified")
     if !isempty(ledger.metadata)
         println(io, "- **Metadata:** ",
-                join(["`$(k)` = $(repr(ledger.metadata[k]))" for k in sort!(collect(keys(ledger.metadata)))], ", "))
+                join(["`$(k)` = $(repr(ledger.metadata[k]))"
+                      for k in sort!(collect(keys(ledger.metadata)))], ", "))
     end
     println(io)
     if isempty(ledger.events)
         println(io, "_No derivation events recorded._")
     else
-        println(io, "| # | Kind | Target | Inputs | Verification | Error Bound | Certificate | Note |")
+        println(io,
+                "| # | Kind | Target | Inputs | Verification | Error Bound | Certificate | Note |")
         println(io, "|---|---|---|---|---|---|---|---|")
         for (i, e) in enumerate(ledger.events)
             ins = isempty(e.inputs) ? "—" : join(["`$(x)`" for x in e.inputs], ", ")

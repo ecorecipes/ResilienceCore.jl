@@ -9,7 +9,7 @@ using StructuredPopulationCore: ContinuousDomain, DiscreteDomain
     ustar = A \ ones(3)
     Jtrue = -Diagonal(r .* ustar) * A
     lv(u, p, t) = p.r .* u .* (1 .- p.A * u)
-    lv!(du, u, p, t) = (du .= p.r .* u .* (1 .- p.A * u); nothing)
+    lv!(du, u, p, t) = (du.=p.r .* u .* (1 .- p.A * u); nothing)
     p = (; r, A)
 
     oop = ODEProblem(lv, ustar, (0.0, 10.0), p)
@@ -20,26 +20,27 @@ using StructuredPopulationCore: ContinuousDomain, DiscreteDomain
     @test J.equilibrium ≈ ustar
     @test linearise(iip, ustar).J ≈ Jtrue
     @test resilience(J) ≈ -maximum(real, eigvals(Jtrue))
-    @test linearise(oop; equilibrium = Float64[]).equilibrium == Float64[]
+    @test linearise(oop; equilibrium=Float64[]).equilibrium == Float64[]
     @test linearise(SteadyStateProblem(oop)).J ≈ Jtrue
 
     # an analytic jac is used when present
     calls = Ref(0)
-    jac(u, p, t) = (calls[] += 1; -Diagonal(p.r .* u) * p.A + Diagonal(p.r .* (1 .- p.A * u)))
+    jac(u, p, t) = (calls[] += 1;
+                    -Diagonal(p.r .* u) * p.A + Diagonal(p.r .* (1 .- p.A * u)))
     withjac = ODEProblem(ODEFunction(lv; jac), ustar, (0.0, 10.0), p)
     @test linearise(withjac).J ≈ Jtrue
     @test calls[] == 1
 
     # not an equilibrium: an informative error, unless the check is switched off
     @test_throws ArgumentError linearise(oop, ustar .+ 0.1)
-    @test linearise(oop, ustar .+ 0.1; check = false) isa ContinuousJacobian
+    @test linearise(oop, ustar .+ 0.1; check=false) isa ContinuousJacobian
     # without ForwardDiff (simulated by an argument it does not handle) the fallback explains what to load
     @test_throws ArgumentError ResilienceCore.autodiff_jacobian(identity, Any[1.0], false)
 
     # logistic map x′ = a x (1 − x): fixed point 1 − 1/a, multiplier 2 − a
     a = 2.8
     logistic(u, p, t) = p .* u .* (1 .- u)
-    logistic!(du, u, p, t) = (du .= p .* u .* (1 .- u); nothing)
+    logistic!(du, u, p, t) = (du.=p .* u .* (1 .- u); nothing)
     xstar = [1 - 1 / a]
     D = linearise(DiscreteProblem(logistic, xstar, (0.0, 10.0), a))
     @test D isa DiscreteJacobian
