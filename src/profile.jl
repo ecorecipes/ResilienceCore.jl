@@ -33,7 +33,7 @@ timekw(::EquilibriumJacobian{ContinuousTime}, dt) = (; dt=dt)
 timekw(::EquilibriumJacobian{DiscreteTime}, dt) = (;)
 
 """
-    jacobian_profile(op::EquilibriumJacobian; C = pulse_covariance(op), p = 2, dt = 0.1)
+    jacobian_profile(op::EquilibriumJacobian; C = nothing, p = 2, dt = 0.1)
 
 The 11 metrics of Domínguez-García et al. (2019) that depend only on the Jacobian, as a
 `NamedTuple` in the paper's order:
@@ -52,18 +52,23 @@ The 11 metrics of Domínguez-García et al. (2019) that depend only on the Jacob
 
 Values keep their natural orientation (for example `R0 > 0` means the equilibrium amplifies
 some perturbations); the paper flips signs so that larger means more stable. `C` is the pulse
-covariance of the median metrics, `p` the norm of `R0` and `Amax`, and `dt` the time grid in
-continuous time (ignored for maps).
+covariance of the median metrics; when `C === nothing` (the default), it uses
+[`pulse_covariance`](@ref)`(op)` when `op` carries a non-empty equilibrium and falls back to
+isotropic unit-covariance pulses `Diagonal(ones(Float64, size(op.J, 1)))` when `op.equilibrium`
+is empty. `p` is the norm of `R0` and `Amax`, and `dt` the time grid in continuous time
+(ignored for maps).
 """
-function jacobian_profile(op::EquilibriumJacobian; C::AbstractMatrix=pulse_covariance(op),
-                          p=2, dt::Real=0.1)
+function jacobian_profile(op::EquilibriumJacobian;
+                          C::Union{Nothing,AbstractMatrix}=nothing, p=2, dt::Real=0.1)
     kw = timekw(op, dt)
     N = size(op.J, 1)
+    Ceff = C !== nothing ? C :
+           isempty(op.equilibrium) ? Diagonal(ones(Float64, N)) : pulse_covariance(op)
     Amax, tmax = max_amplification(op; p=p, kw...)
-    MAmax, Mtmax = median_max_amplification(op, C; kw...)
+    MAmax, Mtmax = median_max_amplification(op, Ceff; kw...)
     return (R0=reactivity(op; p=p), Is=stochastic_invariability(op), Amax=Amax, tmax=tmax,
-            Rinf=resilience(op), MR0=median_reactivity(op, C), MAmax=MAmax, Mtmax=Mtmax,
-            MRinf=median_resilience(op, C; kw...), S=press_sensitivity(op),
+            Rinf=resilience(op), MR0=median_reactivity(op, Ceff), MAmax=MAmax, Mtmax=Mtmax,
+            MRinf=median_resilience(op, Ceff; kw...), S=press_sensitivity(op),
             mean_sij=total_sensitivity(op) / N^2)
 end
 

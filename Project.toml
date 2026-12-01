@@ -1,6 +1,6 @@
 name = "ResilienceCore"
 uuid = "e31f93f6-99b1-4a70-b0c5-c402beffe4e1"
-version = "0.1.2"
+version = "0.1.3"
 authors = ["Simon Frost"]
 
 [deps]
@@ -15,7 +15,7 @@ ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 
 [sources]
-EcologicalInterfaces = {url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
+EcologicalInterfaces = {rev = "main", url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
 StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/ProjectionModels.jl"}
 
 [extensions]

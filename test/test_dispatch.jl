@@ -36,5 +36,18 @@
     @test_throws ArgumentError ProjectionMatrix(A; weights=[1.0, 0.0, 1.0])
     @test_throws ArgumentError ContinuousJacobian(J, [1.0, 2.0])
     @test_throws ArgumentError median_reactivity(ContinuousJacobian(J))   # no equilibrium, no default pulses
+    # jacobian_profile falls back to isotropic unit-covariance pulses when equilibrium is empty
+    eq_bare = ContinuousJacobian(J)
+    C_iso = Diagonal(ones(Float64, size(J, 1)))
+    jp_bare = jacobian_profile(eq_bare)
+    @test all(isfinite, values(jp_bare))
+    @test jp_bare.MR0 ≈ median_reactivity(eq_bare, C_iso)
+    @test (jp_bare.MAmax, jp_bare.Mtmax) == median_max_amplification(eq_bare, C_iso)
+    @test jp_bare.MRinf ≈ median_resilience(eq_bare, C_iso)
+    @test jp_bare == jacobian_profile(eq_bare; C=C_iso)
+    d_bare = DiscreteJacobian(exp(J))
+    jd_bare = jacobian_profile(d_bare)
+    @test all(isfinite, values(jd_bare))
+    @test jd_bare == jacobian_profile(d_bare; C=C_iso)
     @test timesemantics(eq) == ContinuousTime() && timesemantics(proj) == DiscreteTime()
 end
