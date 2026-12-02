@@ -39,14 +39,16 @@ struct DerivationEvent
     inputs::Vector{Symbol}
     witness::Any
     verification::Symbol
-    error_bound::Union{Nothing,Float64}
-    certificate::Union{Nothing,String}
+    error_bound::Union{Nothing, Float64}
+    certificate::Union{Nothing, String}
     note::String
     time::DateTime
 
-    function DerivationEvent(kind::Symbol, target::Symbol, inputs::AbstractVector{Symbol},
-                             witness, verification::Symbol, error_bound,
-                             certificate, note::AbstractString, time::DateTime)
+    function DerivationEvent(
+            kind::Symbol, target::Symbol, inputs::AbstractVector{Symbol},
+            witness, verification::Symbol, error_bound,
+            certificate, note::AbstractString, time::DateTime
+        )
         verification in VALID_VERIFICATION_TIERS ||
             throw(ArgumentError("verification must be one of $(VALID_VERIFICATION_TIERS), got :$verification"))
         eb = if error_bound === nothing
@@ -58,25 +60,33 @@ struct DerivationEvent
             v
         end
         cert = certificate === nothing ? nothing : String(certificate)
-        return new(kind, target, Symbol[x for x in inputs], witness, verification, eb, cert,
-                   String(note), time)
+        return new(
+            kind, target, Symbol[x for x in inputs], witness, verification, eb, cert,
+            String(note), time
+        )
     end
 end
 
-function DerivationEvent(kind::Symbol, target::Symbol;
-                         inputs::AbstractVector{Symbol}=Symbol[],
-                         witness=nothing,
-                         verification::Symbol=:unverified,
-                         error_bound::Union{Nothing,Real}=nothing,
-                         certificate::Union{Nothing,AbstractString}=nothing,
-                         note::AbstractString="",
-                         time::DateTime=Dates.now())
-    return DerivationEvent(kind, target, inputs, witness, verification, error_bound,
-                           certificate, note, time)
+function DerivationEvent(
+        kind::Symbol, target::Symbol;
+        inputs::AbstractVector{Symbol} = Symbol[],
+        witness = nothing,
+        verification::Symbol = :unverified,
+        error_bound::Union{Nothing, Real} = nothing,
+        certificate::Union{Nothing, AbstractString} = nothing,
+        note::AbstractString = "",
+        time::DateTime = Dates.now()
+    )
+    return DerivationEvent(
+        kind, target, inputs, witness, verification, error_bound,
+        certificate, note, time
+    )
 end
 
-const _DERIVATION_VALUE_FIELDS = (:kind, :target, :inputs, :witness, :verification,
-                                  :error_bound, :certificate, :note)
+const _DERIVATION_VALUE_FIELDS = (
+    :kind, :target, :inputs, :witness, :verification,
+    :error_bound, :certificate, :note,
+)
 
 function Base.:(==)(a::DerivationEvent, b::DerivationEvent)
     return all(getfield(a, f) == getfield(b, f) for f in _DERIVATION_VALUE_FIELDS)
@@ -109,12 +119,14 @@ An immutable, composable audit trail for a model built from an ordered sequence 
 struct ModelLedger
     model_name::Symbol
     events::Vector{DerivationEvent}
-    metadata::Dict{Symbol,Any}
+    metadata::Dict{Symbol, Any}
 
-    function ModelLedger(model_name::Symbol,
-                         events::AbstractVector{DerivationEvent}=DerivationEvent[],
-                         metadata::AbstractDict=Dict{Symbol,Any}())
-        meta = Dict{Symbol,Any}(Symbol(k) => v for (k, v) in pairs(metadata))
+    function ModelLedger(
+            model_name::Symbol,
+            events::AbstractVector{DerivationEvent} = DerivationEvent[],
+            metadata::AbstractDict = Dict{Symbol, Any}()
+        )
+        meta = Dict{Symbol, Any}(Symbol(k) => v for (k, v) in pairs(metadata))
         return new(model_name, collect(DerivationEvent, events), meta)
     end
 end
@@ -128,8 +140,10 @@ function Base.hash(l::ModelLedger, h::UInt)
 end
 
 function Base.show(io::IO, l::ModelLedger)
-    print(io, "ModelLedger(:", l.model_name, ", ", length(l.events),
-          length(l.events) == 1 ? " event)" : " events)")
+    print(
+        io, "ModelLedger(:", l.model_name, ", ", length(l.events),
+        length(l.events) == 1 ? " event)" : " events)"
+    )
     return nothing
 end
 
@@ -158,8 +172,10 @@ derivation_ledger(l::ModelLedger) = l
 Return a new [`ModelLedger`](@ref) with `event` appended; `ledger` is not mutated.
 """
 function record_event(ledger::ModelLedger, event::DerivationEvent)
-    return ModelLedger(ledger.model_name, vcat(ledger.events, [event]),
-                       copy(ledger.metadata))
+    return ModelLedger(
+        ledger.model_name, vcat(ledger.events, [event]),
+        copy(ledger.metadata)
+    )
 end
 
 """
@@ -170,10 +186,12 @@ Compose multiple upstream [`ModelLedger`](@ref)s into a single ledger for `name`
 concatenating their events in order, merging their metadata (with `metadata` overriding),
 and appending the composing `event`.
 """
-function merge_ledgers(name::Symbol, ledgers::AbstractVector{ModelLedger},
-                       event::DerivationEvent; metadata::AbstractDict=Dict{Symbol,Any}())
+function merge_ledgers(
+        name::Symbol, ledgers::AbstractVector{ModelLedger},
+        event::DerivationEvent; metadata::AbstractDict = Dict{Symbol, Any}()
+    )
     evs = DerivationEvent[]
-    meta = Dict{Symbol,Any}()
+    meta = Dict{Symbol, Any}()
     for l in ledgers
         append!(evs, l.events)
         merge!(meta, l.metadata)
@@ -192,8 +210,10 @@ Sum all finite nonnegative `error_bound` entries recorded in `ledger` (sub-addit
 composition of approximation bounds; returns `0.0` if no event carries an error bound).
 """
 function total_error_bound(ledger::ModelLedger)
-    return sum((e.error_bound for e in ledger.events if e.error_bound !== nothing);
-               init=0.0)
+    return sum(
+        (e.error_bound for e in ledger.events if e.error_bound !== nothing);
+        init = 0.0
+    )
 end
 
 """
@@ -203,24 +223,24 @@ Count the events in `ledger` by verification tier (`:proved_lean`, `:checked_run
 `:heuristic`, `:unverified`).
 """
 function verification_summary(ledger::ModelLedger)
-    counts = Dict{Symbol,Int}(t => 0 for t in VALID_VERIFICATION_TIERS)
+    counts = Dict{Symbol, Int}(t => 0 for t in VALID_VERIFICATION_TIERS)
     for e in ledger.events
         counts[e.verification] += 1
     end
     return counts
 end
 
-_json_safe(x::Union{Nothing,Bool,Int,Float64,String}) = x
+_json_safe(x::Union{Nothing, Bool, Int, Float64, String}) = x
 _json_safe(x::Symbol) = String(x)
 _json_safe(x::Real) = Float64(x)
 _json_safe(x::DateTime) = Dates.format(x, dateformat"yyyy-mm-ddTHH:MM:SS.sss")
 _json_safe(x::AbstractVector) = Any[_json_safe(v) for v in x]
 _json_safe(x::Tuple) = Any[_json_safe(v) for v in x]
 function _json_safe(x::AbstractDict)
-    return Dict{String,Any}(String(k) => _json_safe(v) for (k, v) in pairs(x))
+    return Dict{String, Any}(String(k) => _json_safe(v) for (k, v) in pairs(x))
 end
 function _json_safe(x::NamedTuple)
-    return Dict{String,Any}(String(k) => _json_safe(v) for (k, v) in pairs(x))
+    return Dict{String, Any}(String(k) => _json_safe(v) for (k, v) in pairs(x))
 end
 _json_safe(x) = string(x)
 
@@ -231,28 +251,34 @@ Convert `ledger` into a deterministic, JSON-ready dictionary under schema
 `"ecorecipes.derivation-ledger/1"`. Timestamps are omitted by default so serialisation is
 deterministic across runs (pass `include_timestamps = true` to include ISO-8601 timestamps).
 """
-function ledger_dict(ledger::ModelLedger; include_timestamps::Bool=false)
+function ledger_dict(ledger::ModelLedger; include_timestamps::Bool = false)
     summary = verification_summary(ledger)
-    ev_dicts = Dict{String,Any}[]
+    ev_dicts = Dict{String, Any}[]
     for e in ledger.events
-        d = Dict{String,Any}("kind" => String(e.kind),
-                             "target" => String(e.target),
-                             "inputs" => String[String(x) for x in e.inputs],
-                             "verification" => String(e.verification),
-                             "error_bound" => e.error_bound,
-                             "certificate" => e.certificate,
-                             "note" => e.note)
+        d = Dict{String, Any}(
+            "kind" => String(e.kind),
+            "target" => String(e.target),
+            "inputs" => String[String(x) for x in e.inputs],
+            "verification" => String(e.verification),
+            "error_bound" => e.error_bound,
+            "certificate" => e.certificate,
+            "note" => e.note
+        )
         e.witness === nothing || (d["witness"] = _json_safe(e.witness))
         include_timestamps && (d["time"] = _json_safe(e.time))
         push!(ev_dicts, d)
     end
-    return Dict{String,Any}("schema" => DERIVATION_LEDGER_SCHEMA,
-                            "model_name" => String(ledger.model_name),
-                            "total_error_bound" => total_error_bound(ledger),
-                            "verification_summary" => Dict{String,Int}(String(k) => v
-                                                                       for (k, v) in pairs(summary)),
-                            "metadata" => _json_safe(ledger.metadata),
-                            "events" => ev_dicts)
+    return Dict{String, Any}(
+        "schema" => DERIVATION_LEDGER_SCHEMA,
+        "model_name" => String(ledger.model_name),
+        "total_error_bound" => total_error_bound(ledger),
+        "verification_summary" => Dict{String, Int}(
+            String(k) => v
+                for (k, v) in pairs(summary)
+        ),
+        "metadata" => _json_safe(ledger.metadata),
+        "events" => ev_dicts
+    )
 end
 
 """
@@ -268,30 +294,42 @@ function ledger_markdown(ledger::ModelLedger)
     println(io, "- **Schema:** `", DERIVATION_LEDGER_SCHEMA, "`")
     println(io, "- **Events:** ", length(ledger.events))
     println(io, "- **Total stated error bound:** ", total_error_bound(ledger))
-    println(io, "- **Verification:** ",
-            summary[:proved_lean], " Lean-proved, ",
-            summary[:checked_runtime], " runtime-checked, ",
-            summary[:heuristic], " heuristic, ",
-            summary[:unverified], " unverified")
+    println(
+        io, "- **Verification:** ",
+        summary[:proved_lean], " Lean-proved, ",
+        summary[:checked_runtime], " runtime-checked, ",
+        summary[:heuristic], " heuristic, ",
+        summary[:unverified], " unverified"
+    )
     if !isempty(ledger.metadata)
-        println(io, "- **Metadata:** ",
-                join(["`$(k)` = $(repr(ledger.metadata[k]))"
-                      for k in sort!(collect(keys(ledger.metadata)))], ", "))
+        println(
+            io, "- **Metadata:** ",
+            join(
+                [
+                    "`$(k)` = $(repr(ledger.metadata[k]))"
+                        for k in sort!(collect(keys(ledger.metadata)))
+                ], ", "
+            )
+        )
     end
     println(io)
     if isempty(ledger.events)
         println(io, "_No derivation events recorded._")
     else
-        println(io,
-                "| # | Kind | Target | Inputs | Verification | Error Bound | Certificate | Note |")
+        println(
+            io,
+            "| # | Kind | Target | Inputs | Verification | Error Bound | Certificate | Note |"
+        )
         println(io, "|---|---|---|---|---|---|---|---|")
         for (i, e) in enumerate(ledger.events)
             ins = isempty(e.inputs) ? "—" : join(["`$(x)`" for x in e.inputs], ", ")
             eb = e.error_bound === nothing ? "—" : string(e.error_bound)
             cert = e.certificate === nothing ? "—" : "`$(e.certificate)`"
             note = isempty(e.note) ? "—" : replace(e.note, "|" => "\\|")
-            println(io, "| ", i, " | `:", e.kind, "` | `", e.target, "` | ", ins,
-                    " | `:", e.verification, "` | ", eb, " | ", cert, " | ", note, " |")
+            println(
+                io, "| ", i, " | `:", e.kind, "` | `", e.target, "` | ", ins,
+                " | `:", e.verification, "` | ", eb, " | ", cert, " | ", note, " |"
+            )
         end
     end
     return String(take!(io))

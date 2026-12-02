@@ -16,53 +16,53 @@ module ResilienceCore
 using Dates: Dates, DateTime, @dateformat_str
 using EcologicalInterfaces: EcologicalInterfaces
 using LinearAlgebra: I, Diagonal, Symmetric, dot, eigen, eigmax, eigvals, inv, issuccess,
-                     kron, lu, mul!, norm, opnorm,
-                     svdvals, sylvester, tr
+    kron, lu, mul!, norm, opnorm,
+    svdvals, sylvester, tr
 using Random: Random, AbstractRNG
 using StructuredPopulationCore: AbstractTimeSemantics, ContinuousTime, DiscreteTime,
-                                ContinuousDomain, DiscreteDomain,
-                                ProductDomain, step_size, n_states, meshweights
+    ContinuousDomain, DiscreteDomain,
+    ProductDomain, step_size, n_states, meshweights
 import StructuredPopulationCore: elasticity, period, attenuation_envelope,
-                                 first_step_amplification,
-                                 first_step_attenuation, max_attenuation, upper_inertia,
-                                 lower_inertia,
-                                 case_attenuation, case_inertia, transient_summary
+    first_step_amplification,
+    first_step_attenuation, max_attenuation, upper_inertia,
+    lower_inertia,
+    case_attenuation, case_inertia, transient_summary
 
 export AbstractTimeSemantics, ContinuousTime, DiscreteTime
 export LinearisedDynamics, EquilibriumJacobian, ContinuousJacobian, DiscreteJacobian,
-       ProjectionOperator,
-       ProjectionMatrix, Generator, PeriodicOperator, MarkovKernel
+    ProjectionOperator,
+    ProjectionMatrix, Generator, PeriodicOperator, MarkovKernel
 export timesemantics, operator, monodromy, period
 export growth_rate, resilience, isstable, reactivity, amplification_envelope,
-       max_amplification, propagator
+    max_amplification, propagator
 export attenuation_envelope, first_step_amplification, first_step_attenuation,
-       max_attenuation,
-       upper_inertia, lower_inertia, case_attenuation, case_inertia, transient_summary
+    max_attenuation,
+    upper_inertia, lower_inertia, case_attenuation, case_inertia, transient_summary
 export RecoveryDebtResult, RecoveryTrajectory, recovery_debt, resistance_index,
-       recovery_rate, recovery_time
+    recovery_rate, recovery_time
 export pulse_covariance, median_reactivity, median_displacement, median_max_amplification,
-       median_resilience
+    median_resilience
 export sensitivity_matrix, press_sensitivity, total_sensitivity, stochastic_invariability,
-       growth_sensitivity,
-       elasticity
+    growth_sensitivity,
+    elasticity
 export stationary_distribution, mixing_time
 export SignPattern, quasi_sign_stability, press_sign_determinacy
 export applicable_metrics
 export state, present_species, with_mortality, without_species, jacobian, richness,
-       abundances, linearise
+    abundances, linearise
 export mesh_weights, affine_equilibrium, periodic_generator
 export PerturbationOptions, global_mortality_tolerance, local_mortality_tolerances,
-       press_response, removal_responses,
-       extinction_tolerance, global_press_response, local_press_responses
+    press_response, removal_responses,
+    extinction_tolerance, global_press_response, local_press_responses
 export jacobian_profile, stability_profile
 export DERIVATION_LEDGER_SCHEMA, VALID_VERIFICATION_TIERS
 export DerivationEvent, ModelLedger, derivation_events, derivation_ledger, record_event,
-       merge_ledgers, total_error_bound, verification_summary, ledger_dict, ledger_markdown
+    merge_ledgers, total_error_bound, verification_summary, ledger_dict, ledger_markdown
 export NaturalityStep, NaturalityCase, NaturalityReport, naturality_steps, check_naturality
 export kronecker_spectrum, stratified_growth_rate, stratified_resilience
 export tuljapurkar_growth_rate, furstenberg_kesten
 export LumpingBound, lumping_matrices, coarsen_operator, kemeny_snell_defect,
-       bauer_fike_bound, lumping_error
+    bauer_fike_bound, lumping_error
 export VALID_COARSENING_METRICS, CoarseningBound, coarsening_bound, compose_bounds
 
 include("operators.jl")

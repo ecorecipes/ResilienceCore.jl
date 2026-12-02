@@ -7,10 +7,12 @@
 [`press_response`](@ref) to a press of `options.press` on every species' mortality at once, as
 `(relative, l1, extinctions)`.
 """
-function global_press_response(c; options::PerturbationOptions=PerturbationOptions())
-    rel, l1, lost = press_response(c, fill(1 + options.press, length(state(c)));
-                                   options=options)
-    return (relative=rel, l1=l1, extinctions=lost)
+function global_press_response(c; options::PerturbationOptions = PerturbationOptions())
+    rel, l1, lost = press_response(
+        c, fill(1 + options.press, length(state(c)));
+        options = options
+    )
+    return (relative = rel, l1 = l1, extinctions = lost)
 end
 
 """
@@ -19,17 +21,17 @@ end
 [`press_response`](@ref) to a press of `options.press` on each present species' mortality in
 turn, in the order of [`present_species`](@ref): a vector of `(relative, l1, extinctions)`.
 """
-function local_press_responses(c; options::PerturbationOptions=PerturbationOptions())
+function local_press_responses(c; options::PerturbationOptions = PerturbationOptions())
     S = length(state(c))
     return map(present_species(c)) do i
         f = ones(S)
         f[i] = 1 + options.press
-        rel, l1, lost = press_response(c, f; options=options)
-        return (relative=rel, l1=l1, extinctions=lost)
+        rel, l1, lost = press_response(c, f; options = options)
+        return (relative = rel, l1 = l1, extinctions = lost)
     end
 end
 
-timekw(::EquilibriumJacobian{ContinuousTime}, dt) = (; dt=dt)
+timekw(::EquilibriumJacobian{ContinuousTime}, dt) = (; dt = dt)
 timekw(::EquilibriumJacobian{DiscreteTime}, dt) = (;)
 
 """
@@ -58,18 +60,22 @@ isotropic unit-covariance pulses `Diagonal(ones(Float64, size(op.J, 1)))` when `
 is empty. `p` is the norm of `R0` and `Amax`, and `dt` the time grid in continuous time
 (ignored for maps).
 """
-function jacobian_profile(op::EquilibriumJacobian;
-                          C::Union{Nothing,AbstractMatrix}=nothing, p=2, dt::Real=0.1)
+function jacobian_profile(
+        op::EquilibriumJacobian;
+        C::Union{Nothing, AbstractMatrix} = nothing, p = 2, dt::Real = 0.1
+    )
     kw = timekw(op, dt)
     N = size(op.J, 1)
     Ceff = C !== nothing ? C :
-           isempty(op.equilibrium) ? Diagonal(ones(Float64, N)) : pulse_covariance(op)
-    Amax, tmax = max_amplification(op; p=p, kw...)
+        isempty(op.equilibrium) ? Diagonal(ones(Float64, N)) : pulse_covariance(op)
+    Amax, tmax = max_amplification(op; p = p, kw...)
     MAmax, Mtmax = median_max_amplification(op, Ceff; kw...)
-    return (R0=reactivity(op; p=p), Is=stochastic_invariability(op), Amax=Amax, tmax=tmax,
-            Rinf=resilience(op), MR0=median_reactivity(op, Ceff), MAmax=MAmax, Mtmax=Mtmax,
-            MRinf=median_resilience(op, Ceff; kw...), S=press_sensitivity(op),
-            mean_sij=total_sensitivity(op) / N^2)
+    return (
+        R0 = reactivity(op; p = p), Is = stochastic_invariability(op), Amax = Amax, tmax = tmax,
+        Rinf = resilience(op), MR0 = median_reactivity(op, Ceff), MAmax = MAmax, Mtmax = Mtmax,
+        MRinf = median_resilience(op, Ceff; kw...), S = press_sensitivity(op),
+        mean_sij = total_sensitivity(op) / N^2,
+    )
 end
 
 mean_of(x) = sum(x) / length(x)
@@ -101,26 +107,32 @@ shrinks with it. The paper's `⟨CE⟩` and `CE_max` are `N/(N − 1)` times the
 its normalisation; within a richness the ranks are the same. This runs every perturbation
 experiment, so it is the expensive call; `rng` drives the random removal sequences of `TE`.
 """
-function stability_profile(rng::AbstractRNG, c;
-                           options::PerturbationOptions=PerturbationOptions(), p=2,
-                           dt::Real=0.1)
+function stability_profile(
+        rng::AbstractRNG, c;
+        options::PerturbationOptions = PerturbationOptions(), p = 2,
+        dt::Real = 0.1
+    )
     N = richness(c)
-    jac = jacobian_profile(linearise(c); C=pulse_covariance(abundances(c)), p=p, dt=dt)
-    loc = local_mortality_tolerances(c; options=options)
-    g = global_press_response(c; options=options)
-    lp = local_press_responses(c; options=options)
-    rem = removal_responses(c; options=options)
+    jac = jacobian_profile(linearise(c); C = pulse_covariance(abundances(c)), p = p, dt = dt)
+    loc = local_mortality_tolerances(c; options = options)
+    g = global_press_response(c; options = options)
+    lp = local_press_responses(c; options = options)
+    rem = removal_responses(c; options = options)
     secondary = [N - 1 - r.survivors for r in rem]
     lrel, ll1 = [x.relative for x in lp], [x.l1 for x in lp]
     rrel, rl1 = [r.relative for r in rem], [r.l1 for r in rem]
-    return merge(jac,
-                 (TM=global_mortality_tolerance(c; options=options), mean_TM=mean_of(loc),
-                  min_TM=minimum(loc), mean_CE=mean_of(secondary),
-                  TE=extinction_tolerance(rng, c; options=options) / N,
-                  max_CE=maximum(secondary),
-                  RM=abs(g.relative), mean_RM=abs(mean_of(lrel)), max_RM=maximum(abs, lrel),
-                  SM=g.l1,
-                  mean_SM=mean_of(ll1), max_SM=maximum(ll1), mean_RE=abs(mean_of(rrel)),
-                  max_RE=maximum(abs, rrel), mean_SE=mean_of(rl1), max_SE=maximum(rl1)))
+    return merge(
+        jac,
+        (
+            TM = global_mortality_tolerance(c; options = options), mean_TM = mean_of(loc),
+            min_TM = minimum(loc), mean_CE = mean_of(secondary),
+            TE = extinction_tolerance(rng, c; options = options) / N,
+            max_CE = maximum(secondary),
+            RM = abs(g.relative), mean_RM = abs(mean_of(lrel)), max_RM = maximum(abs, lrel),
+            SM = g.l1,
+            mean_SM = mean_of(ll1), max_SM = maximum(ll1), mean_RE = abs(mean_of(rrel)),
+            max_RE = maximum(abs, rrel), mean_SE = mean_of(rl1), max_SE = maximum(rl1),
+        )
+    )
 end
 stability_profile(c; kwargs...) = stability_profile(Random.default_rng(), c; kwargs...)

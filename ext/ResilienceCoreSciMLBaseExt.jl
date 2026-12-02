@@ -5,7 +5,7 @@ module ResilienceCoreSciMLBaseExt
 
 using LinearAlgebra: norm
 using ResilienceCore: ResilienceCore, ContinuousJacobian, DiscreteJacobian,
-                      autodiff_jacobian
+    autodiff_jacobian
 using SciMLBase: SciMLBase, ODEProblem, SteadyStateProblem, DiscreteProblem, isinplace
 
 # f(u) of the problem, in place or not
@@ -42,9 +42,13 @@ function check_point(residual, u, tol, what)
     r = norm(residual, Inf)
     bound = tol * max(1.0, norm(u, Inf))
     r <= bound ||
-        throw(ArgumentError("u is not $what of the problem: the residual is $r, above the tolerance $bound. " *
-                            "Find the point first (e.g. with a SteadyStateProblem), raise `tol`, or pass " *
-                            "`check = false`."))
+        throw(
+        ArgumentError(
+            "u is not $what of the problem: the residual is $r, above the tolerance $bound. " *
+                "Find the point first (e.g. with a SteadyStateProblem), raise `tol`, or pass " *
+                "`check = false`."
+        )
+    )
     return nothing
 end
 
@@ -55,21 +59,27 @@ function continuous(prob, u, p, t, tol, check, equilibrium)
     return ContinuousJacobian(problem_jacobian(prob, u, p, t), equilibrium)
 end
 
-function ResilienceCore.linearise(prob::ODEProblem, u=prob.u0; p=prob.p,
-                                  t=first(prob.tspan),
-                                  tol=1e-8, check=true, equilibrium=u)
+function ResilienceCore.linearise(
+        prob::ODEProblem, u = prob.u0; p = prob.p,
+        t = first(prob.tspan),
+        tol = 1.0e-8, check = true, equilibrium = u
+    )
     return continuous(prob, u, p, t, tol, check, equilibrium)
 end
 
-function ResilienceCore.linearise(prob::SteadyStateProblem, u=prob.u0; p=prob.p, t=0.0,
-                                  tol=1e-8,
-                                  check=true, equilibrium=u)
+function ResilienceCore.linearise(
+        prob::SteadyStateProblem, u = prob.u0; p = prob.p, t = 0.0,
+        tol = 1.0e-8,
+        check = true, equilibrium = u
+    )
     return continuous(prob, u, p, t, tol, check, equilibrium)
 end
 
-function ResilienceCore.linearise(prob::DiscreteProblem, u=prob.u0; p=prob.p,
-                                  t=first(prob.tspan),
-                                  tol=1e-8, check=true, equilibrium=u)
+function ResilienceCore.linearise(
+        prob::DiscreteProblem, u = prob.u0; p = prob.p,
+        t = first(prob.tspan),
+        tol = 1.0e-8, check = true, equilibrium = u
+    )
     u isa AbstractVector ||
         throw(ArgumentError("the state must be a vector, got $(typeof(u))"))
     check && check_point(rhs(prob, u, p, t) .- u, u, tol, "a fixed point (f(u) = u)")

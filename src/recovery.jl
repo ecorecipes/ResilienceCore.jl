@@ -14,7 +14,7 @@ Summary of integrated functional or abundance loss during post-disturbance recov
 - `duration`: Total recovery horizon length (`t[end] - t[1]`, or `length(y)` for discrete)
 - `method`: Quadrature rule used (`:trapezoidal`, `:simpson`, or `:discrete`)
 """
-struct RecoveryDebtResult{T<:Real}
+struct RecoveryDebtResult{T <: Real}
     absolute::T
     mean::T
     fractional::T
@@ -34,53 +34,67 @@ Supports [`recovery_debt`](@ref), [`resistance_index`](@ref),
 [`recovery_rate`](@ref), [`recovery_time`](@ref), and
 `EcologicalInterfaces.evaluate_resilience(RecoveryDebtResilience(...), traj)`.
 """
-struct RecoveryTrajectory{T,Y<:AbstractVector{<:Real},R}
+struct RecoveryTrajectory{T, Y <: AbstractVector{<:Real}, R}
     t::T
     y::Y
     baseline::R
-    function RecoveryTrajectory(t::AbstractVector{<:Real}, y::AbstractVector{<:Real},
-                                baseline)
+    function RecoveryTrajectory(
+            t::AbstractVector{<:Real}, y::AbstractVector{<:Real},
+            baseline
+        )
         _validate_time_series(t, y)
-        return new{typeof(t),typeof(y),typeof(baseline)}(t, y, baseline)
+        return new{typeof(t), typeof(y), typeof(baseline)}(t, y, baseline)
     end
     function RecoveryTrajectory(y::AbstractVector{<:Real}, baseline)
         isempty(y) && throw(ArgumentError("trajectory must be non-empty"))
-        return new{Nothing,typeof(y),typeof(baseline)}(nothing, y, baseline)
+        return new{Nothing, typeof(y), typeof(baseline)}(nothing, y, baseline)
     end
 end
 
-function recovery_debt(traj::RecoveryTrajectory{Nothing}; clamp_deficit::Bool=true)
-    return recovery_debt(traj.y, traj.baseline; clamp_deficit=clamp_deficit)
+function recovery_debt(traj::RecoveryTrajectory{Nothing}; clamp_deficit::Bool = true)
+    return recovery_debt(traj.y, traj.baseline; clamp_deficit = clamp_deficit)
 end
 
-function recovery_debt(traj::RecoveryTrajectory; method::Symbol=:trapezoidal,
-                       clamp_deficit::Bool=true)
-    return recovery_debt(traj.t, traj.y, traj.baseline; method=method,
-                         clamp_deficit=clamp_deficit)
+function recovery_debt(
+        traj::RecoveryTrajectory; method::Symbol = :trapezoidal,
+        clamp_deficit::Bool = true
+    )
+    return recovery_debt(
+        traj.t, traj.y, traj.baseline; method = method,
+        clamp_deficit = clamp_deficit
+    )
 end
 
-function resistance_index(traj::RecoveryTrajectory; method::Symbol=:ratio,
-                          at::Symbol=:minimum)
-    return resistance_index(traj.y, traj.baseline; method=method, at=at)
+function resistance_index(
+        traj::RecoveryTrajectory; method::Symbol = :ratio,
+        at::Symbol = :minimum
+    )
+    return resistance_index(traj.y, traj.baseline; method = method, at = at)
 end
 
-function recovery_rate(traj::RecoveryTrajectory{Nothing}; method::Symbol=:exponential,
-                       tol::Real=1e-12)
-    return recovery_rate(traj.y, traj.baseline; method=method, tol=tol)
+function recovery_rate(
+        traj::RecoveryTrajectory{Nothing}; method::Symbol = :exponential,
+        tol::Real = 1.0e-12
+    )
+    return recovery_rate(traj.y, traj.baseline; method = method, tol = tol)
 end
 
-function recovery_rate(traj::RecoveryTrajectory; method::Symbol=:exponential,
-                       tol::Real=1e-12)
-    return recovery_rate(traj.t, traj.y, traj.baseline; method=method, tol=tol)
+function recovery_rate(
+        traj::RecoveryTrajectory; method::Symbol = :exponential,
+        tol::Real = 1.0e-12
+    )
+    return recovery_rate(traj.t, traj.y, traj.baseline; method = method, tol = tol)
 end
 
-function recovery_time(traj::RecoveryTrajectory{Nothing}; tol::Real=0.05,
-                       sustained::Bool=false)
-    return recovery_time(traj.y, traj.baseline; tol=tol, sustained=sustained)
+function recovery_time(
+        traj::RecoveryTrajectory{Nothing}; tol::Real = 0.05,
+        sustained::Bool = false
+    )
+    return recovery_time(traj.y, traj.baseline; tol = tol, sustained = sustained)
 end
 
-function recovery_time(traj::RecoveryTrajectory; tol::Real=0.05, sustained::Bool=false)
-    return recovery_time(traj.t, traj.y, traj.baseline; tol=tol, sustained=sustained)
+function recovery_time(traj::RecoveryTrajectory; tol::Real = 0.05, sustained::Bool = false)
+    return recovery_time(traj.t, traj.y, traj.baseline; tol = tol, sustained = sustained)
 end
 
 function _resolve_reference(t::AbstractVector{<:Real}, ref)
@@ -118,9 +132,11 @@ function _integrate_simpson(t::AbstractVector{Float64}, f::AbstractVector{Float6
         h0 = t[i + 1] - t[i]
         h1 = t[i + 2] - t[i + 1]
         hsum = h0 + h1
-        acc += (hsum / 6.0) * ((2.0 - h1 / h0) * f[i] +
-                               (hsum^2 / (h0 * h1)) * f[i + 1] +
-                               (2.0 - h0 / h1) * f[i + 2])
+        acc += (hsum / 6.0) * (
+            (2.0 - h1 / h0) * f[i] +
+                (hsum^2 / (h0 * h1)) * f[i + 1] +
+                (2.0 - h0 / h1) * f[i + 2]
+        )
         i += 2
     end
     if i == n - 1
@@ -158,8 +174,10 @@ length, or callable `t -> ref(t)`).
 Returns a [`RecoveryDebtResult`](@ref) with `absolute`, `mean` (per unit time / step),
 `fractional` (relative to integrated baseline), `duration`, and `method`.
 """
-function recovery_debt(t::AbstractVector{<:Real}, y::AbstractVector{<:Real}, ref;
-                       method::Symbol=:trapezoidal, clamp_deficit::Bool=true)
+function recovery_debt(
+        t::AbstractVector{<:Real}, y::AbstractVector{<:Real}, ref;
+        method::Symbol = :trapezoidal, clamp_deficit::Bool = true
+    )
     method in (:trapezoidal, :simpson) ||
         throw(ArgumentError("method must be :trapezoidal or :simpson, got :$method"))
     tf, yf = _validate_time_series(t, y)
@@ -176,7 +194,7 @@ function recovery_debt(t::AbstractVector{<:Real}, y::AbstractVector{<:Real}, ref
     return RecoveryDebtResult{Float64}(abs_debt, mean_debt, frac_debt, duration, method)
 end
 
-function recovery_debt(y::AbstractVector{<:Real}, ref; clamp_deficit::Bool=true)
+function recovery_debt(y::AbstractVector{<:Real}, ref; clamp_deficit::Bool = true)
     n = length(y)
     n >= 1 || throw(ArgumentError("trajectory must be non-empty"))
     yf = Float64.(y)
@@ -208,7 +226,7 @@ Kunze 2020):
 When passed a trajectory `y`, evaluates at the point of largest absolute deviation from `ref`
 (`at = :minimum`, default) or at the first post-disturbance observation (`at = :initial`).
 """
-function resistance_index(y_disturbed::Real, y_ref::Real; method::Symbol=:ratio)
+function resistance_index(y_disturbed::Real, y_ref::Real; method::Symbol = :ratio)
     yd = Float64(y_disturbed)
     yr = Float64(y_ref)
     if method == :ratio
@@ -227,15 +245,17 @@ function resistance_index(y_disturbed::Real, y_ref::Real; method::Symbol=:ratio)
     end
 end
 
-function resistance_index(y::AbstractVector{<:Real}, ref;
-                          method::Symbol=:ratio, at::Symbol=:minimum)
+function resistance_index(
+        y::AbstractVector{<:Real}, ref;
+        method::Symbol = :ratio, at::Symbol = :minimum
+    )
     isempty(y) && throw(ArgumentError("trajectory must be non-empty"))
     at in (:minimum, :initial) ||
         throw(ArgumentError("at must be :minimum or :initial, got :$at"))
     yf = Float64.(y)
     rf = _resolve_reference(collect(1.0:Float64(length(y))), ref)
     idx = at == :initial ? 1 : argmax(abs.(rf .- yf))
-    return resistance_index(yf[idx], rf[idx]; method=method)
+    return resistance_index(yf[idx], rf[idx]; method = method)
 end
 
 function _ols_slope(x::AbstractVector{Float64}, y::AbstractVector{Float64})
@@ -268,8 +288,10 @@ Estimate the rate of post-disturbance recovery toward reference `ref` (Hillebran
 - `method = :log_linear`: OLS slope of ``\\ln(y(t) / y_{\\text{ref}}(t))`` against `t`
   (Hillebrand & Kunze 2020).
 """
-function recovery_rate(t::AbstractVector{<:Real}, y::AbstractVector{<:Real}, ref;
-                       method::Symbol=:exponential, tol::Real=1e-12)
+function recovery_rate(
+        t::AbstractVector{<:Real}, y::AbstractVector{<:Real}, ref;
+        method::Symbol = :exponential, tol::Real = 1.0e-12
+    )
     tf, yf = _validate_time_series(t, y)
     rf = _resolve_reference(tf, ref)
 
@@ -290,10 +312,12 @@ function recovery_rate(t::AbstractVector{<:Real}, y::AbstractVector{<:Real}, ref
     end
 end
 
-function recovery_rate(y::AbstractVector{<:Real}, ref;
-                       method::Symbol=:exponential, tol::Real=1e-12)
+function recovery_rate(
+        y::AbstractVector{<:Real}, ref;
+        method::Symbol = :exponential, tol::Real = 1.0e-12
+    )
     t = collect(0.0:Float64(length(y) - 1))
-    return recovery_rate(t, y, ref; method=method, tol=tol)
+    return recovery_rate(t, y, ref; method = method, tol = tol)
 end
 
 """
@@ -309,8 +333,10 @@ already recovered at `t[1]`, and `Inf` if recovery is not achieved within the ob
 When `sustained = true`, requires the trajectory to remain within `tol` for all subsequent
 observations.
 """
-function recovery_time(t::AbstractVector{<:Real}, y::AbstractVector{<:Real}, ref;
-                       tol::Real=0.05, sustained::Bool=false)
+function recovery_time(
+        t::AbstractVector{<:Real}, y::AbstractVector{<:Real}, ref;
+        tol::Real = 0.05, sustained::Bool = false
+    )
     tol >= 0 || throw(ArgumentError("tol must be non-negative, got $tol"))
     tf, yf = _validate_time_series(t, y)
     rf = _resolve_reference(tf, ref)
@@ -340,8 +366,10 @@ function recovery_time(t::AbstractVector{<:Real}, y::AbstractVector{<:Real}, ref
     return t_cross - tf[1]
 end
 
-function recovery_time(y::AbstractVector{<:Real}, ref;
-                       tol::Real=0.05, sustained::Bool=false)
+function recovery_time(
+        y::AbstractVector{<:Real}, ref;
+        tol::Real = 0.05, sustained::Bool = false
+    )
     t = collect(0.0:Float64(length(y) - 1))
-    return recovery_time(t, y, ref; tol=tol, sustained=sustained)
+    return recovery_time(t, y, ref; tol = tol, sustained = sustained)
 end

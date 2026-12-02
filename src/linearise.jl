@@ -57,9 +57,13 @@ mesh_weights(d::DiscreteDomain) = ones(n_states(d))
 # otherwise `f(u)` returns the value. Methods with concrete argument types are added by
 # ResilienceCoreForwardDiffExt; this fallback explains what to load.
 function autodiff_jacobian(f, u, inplace)
-    return throw(ArgumentError("computing this Jacobian needs automatic differentiation: load ForwardDiff " *
-                               "(`using ForwardDiff`; OrdinaryDiffEq loads it), or give the problem's function " *
-                               "an analytic `jac`"))
+    return throw(
+        ArgumentError(
+            "computing this Jacobian needs automatic differentiation: load ForwardDiff " *
+                "(`using ForwardDiff`; OrdinaryDiffEq loads it), or give the problem's function " *
+                "an analytic `jac`"
+        )
+    )
 end
 
 """
@@ -79,9 +83,13 @@ function affine_equilibrium(G::AbstractMatrix, b::AbstractVector)
         throw(ArgumentError("b has $(length(b)) entries for a $n × $n matrix"))
     s = spectral_abscissa(G)
     s < 0 ||
-        throw(ArgumentError("G is not stable (spectral abscissa $s ≥ 0): du/dt = G u + b has no attracting " *
-                            "equilibrium"))
-    F = lu(Matrix{Float64}(G); check=false)
+        throw(
+        ArgumentError(
+            "G is not stable (spectral abscissa $s ≥ 0): du/dt = G u + b has no attracting " *
+                "equilibrium"
+        )
+    )
+    F = lu(Matrix{Float64}(G); check = false)
     issuccess(F) ||
         throw(ArgumentError("G is singular: du/dt = G u + b has no unique equilibrium"))
     return -(F \ Vector{Float64}(b))
@@ -102,20 +110,20 @@ over a period is `growth_rate(op)^steps`, and the growth rate per unit time is
 `log(growth_rate(op)) / Δt`. `weights` are the mesh weights of a discretised continuous state
 (see [`mesh_weights`](@ref)); ones by default.
 """
-function periodic_generator(G, T::Real; steps::Integer=100, weights=nothing)
+function periodic_generator(G, T::Real; steps::Integer = 100, weights = nothing)
     T > 0 || throw(ArgumentError("the period must be positive, got $T"))
     steps ≥ 1 || throw(ArgumentError("steps must be at least 1, got $steps"))
     Δt = T / steps
     parts = map(1:steps) do i
         t = (i - 0.5) * Δt
         Gt = G(t)
-        Q = Generator(Gt; weights=something(weights, ones(size(Gt, 1))))   # checks off-diagonal signs
+        Q = Generator(Gt; weights = something(weights, ones(size(Gt, 1))))   # checks off-diagonal signs
         E = exp(Δt * operator(Q))
         # exp of a matrix with non-negative off-diagonal entries is non-negative; clear rounding
         tiny = 64 * eps() * max(1.0, maximum(abs, E))
         all(≥(-tiny), E) ||
             throw(ArgumentError("exp(G(t) Δt) has negative entries at t = $t"))
-        return ProjectionMatrix(max.(E, 0.0); weights=Q.weights)
+        return ProjectionMatrix(max.(E, 0.0); weights = Q.weights)
     end
     return PeriodicOperator(parts)
 end

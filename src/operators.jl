@@ -11,7 +11,7 @@ discrete (`DiscreteTime`) time. Subtypes:
 - [`ProjectionOperator`](@ref): density-independent growth, where perturbations of the
   population *structure* decay relative to the dominant mode.
 """
-abstract type LinearisedDynamics{T<:AbstractTimeSemantics} end
+abstract type LinearisedDynamics{T <: AbstractTimeSemantics} end
 
 """
     timesemantics(op)
@@ -36,11 +36,13 @@ fixed point (`DiscreteTime`, `x′ = f(x)`). Small perturbations evolve as `exp(
 decay to zero when the point is stable. `equilibrium` (the state at the point, e.g. species
 abundances) is needed only for the median metrics, whose default pulses are proportional to it.
 """
-struct EquilibriumJacobian{T<:AbstractTimeSemantics} <: LinearisedDynamics{T}
+struct EquilibriumJacobian{T <: AbstractTimeSemantics} <: LinearisedDynamics{T}
     J::Matrix{Float64}
     equilibrium::Vector{Float64}
-    function EquilibriumJacobian{T}(J::AbstractMatrix,
-                                    equilibrium::AbstractVector=Float64[]) where {T<:AbstractTimeSemantics}
+    function EquilibriumJacobian{T}(
+            J::AbstractMatrix,
+            equilibrium::AbstractVector = Float64[]
+        ) where {T <: AbstractTimeSemantics}
         n = checksquare(J, "J")
         isempty(equilibrium) || length(equilibrium) == n ||
             throw(ArgumentError("equilibrium has $(length(equilibrium)) entries for a $n × $n Jacobian"))
@@ -65,11 +67,13 @@ structure decay *relative to that growth*.
 norms approximate integrals and the metrics do not depend on the mesh. Use ones for a matrix
 model.
 """
-struct ProjectionOperator{T<:AbstractTimeSemantics} <: LinearisedDynamics{T}
+struct ProjectionOperator{T <: AbstractTimeSemantics} <: LinearisedDynamics{T}
     A::Matrix{Float64}
     weights::Vector{Float64}
-    function ProjectionOperator{T}(A::AbstractMatrix;
-                                   weights::AbstractVector=ones(size(A, 1))) where {T<:AbstractTimeSemantics}
+    function ProjectionOperator{T}(
+            A::AbstractMatrix;
+            weights::AbstractVector = ones(size(A, 1))
+        ) where {T <: AbstractTimeSemantics}
         n = checksquare(A, "A")
         length(weights) == n && all(>(0), weights) ||
             throw(ArgumentError("weights must be $n positive numbers"))
@@ -99,7 +103,7 @@ weights(op::ProjectionOperator) = op.weights
 # the same kind of operator with another matrix
 rebuild(op::EquilibriumJacobian{T}, M) where {T} = EquilibriumJacobian{T}(M, op.equilibrium)
 function rebuild(op::ProjectionOperator{T}, M) where {T}
-    return ProjectionOperator{T}(M; weights=op.weights)
+    return ProjectionOperator{T}(M; weights = op.weights)
 end
 
 """
@@ -109,9 +113,9 @@ A periodic (e.g. seasonal) discrete-time model: the operators `parts[1], parts[2
 applied in turn, all of the same kind. Its metrics are those of the period map
 [`monodromy`](@ref), expressed per step.
 """
-struct PeriodicOperator{K<:LinearisedDynamics{DiscreteTime}}
+struct PeriodicOperator{K <: LinearisedDynamics{DiscreteTime}}
     parts::Vector{K}
-    function PeriodicOperator(parts::AbstractVector{K}) where {K<:LinearisedDynamics{DiscreteTime}}
+    function PeriodicOperator(parts::AbstractVector{K}) where {K <: LinearisedDynamics{DiscreteTime}}
         isempty(parts) &&
             throw(ArgumentError("a periodic operator needs at least one part"))
         isconcretetype(K) ||
@@ -136,9 +140,13 @@ period(p::PeriodicOperator) = length(p.parts)
 The period map `A_p ⋯ A₂ A₁`, as an operator of the same kind as the parts.
 """
 function monodromy(p::PeriodicOperator)
-    return rebuild(first(p.parts),
-                   foldl((M, part) -> operator(part) * M, p.parts[2:end];
-                         init=operator(first(p.parts))))
+    return rebuild(
+        first(p.parts),
+        foldl(
+            (M, part) -> operator(part) * M, p.parts[2:end];
+            init = operator(first(p.parts))
+        )
+    )
 end
 
 """
@@ -153,7 +161,7 @@ struct MarkovKernel
     P::Matrix{Float64}
     function MarkovKernel(P::AbstractMatrix)
         checksquare(P, "P")
-        all(≥(0), P) && all(r -> isapprox(sum(r), 1; atol=1e-10), eachrow(P)) ||
+        all(≥(0), P) && all(r -> isapprox(sum(r), 1; atol = 1.0e-10), eachrow(P)) ||
             throw(ArgumentError("P must be non-negative with rows summing to 1"))
         return new(Matrix{Float64}(P))
     end

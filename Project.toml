@@ -23,9 +23,11 @@ ResilienceCoreForwardDiffExt = "ForwardDiff"
 ResilienceCoreSciMLBaseExt = "SciMLBase"
 
 [compat]
+Aqua = "0.8"
 Dates = "1"
 EcologicalInterfaces = "0.1"
 ForwardDiff = "0.10, 1"
+JET = "0.11, 0.12, 0.13"
 LinearAlgebra = "1"
 Random = "1"
 SciMLBase = "3.58"
@@ -34,9 +36,11 @@ Test = "1"
 julia = "1.13"
 
 [extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Test", "ForwardDiff", "SciMLBase"]
+test = ["Aqua", "ForwardDiff", "JET", "SciMLBase", "Test"]

@@ -36,11 +36,11 @@ For an equilibrium, a negative value means it is unstable.
 resilience(op::EquilibriumJacobian{ContinuousTime}) = -spectral_abscissa(op.J)
 resilience(op::EquilibriumJacobian{DiscreteTime}) = -log(spectral_radius(op.J))
 function resilience(op::ProjectionOperator{DiscreteTime})
-    m = sort(abs.(eigvals(op.A)); rev=true)
+    m = sort(abs.(eigvals(op.A)); rev = true)
     return length(m) < 2 || m[2] == 0 ? Inf : log(m[1] / m[2])
 end
 function resilience(op::ProjectionOperator{ContinuousTime})
-    r = sort(real.(eigvals(op.A)); rev=true)
+    r = sort(real.(eigvals(op.A)); rev = true)
     return length(r) < 2 ? Inf : r[1] - r[2]
 end
 resilience(p::PeriodicOperator) = resilience(monodromy(p)) / period(p)

@@ -1,11 +1,11 @@
 @testset "Markov kernels" begin
     a, b = 0.1, 0.3
-    m = MarkovKernel([1-a a; b 1-b])
+    m = MarkovKernel([1 - a a; b 1 - b])
     @test resilience(m) ≈ -log(abs(1 - a - b))
     @test stationary_distribution(m) ≈ [b, a] ./ (a + b)
     t = mixing_time(m)
     @test t isa Integer && t ≥ 1
-    @test mixing_time(m; ε=1e-12, tmax=5) === nothing
+    @test mixing_time(m; ε = 1.0e-12, tmax = 5) === nothing
 end
 
 @testset "periodic operators" begin
@@ -31,6 +31,10 @@ end
     @test resilience(q) ≈ -log(0.6) / 2
 
     # parts must be of one kind
-    @test_throws ArgumentError PeriodicOperator([ProjectionMatrix(A1),
-                                                 DiscreteJacobian(zeros(3, 3))])
+    @test_throws ArgumentError PeriodicOperator(
+        [
+            ProjectionMatrix(A1),
+            DiscreteJacobian(zeros(3, 3)),
+        ]
+    )
 end

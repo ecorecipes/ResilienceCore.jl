@@ -1,7 +1,7 @@
 # Markov kernels: convergence of distributions.
 
 function resilience(m::MarkovKernel)
-    a = sort(abs.(eigvals(m.P)); rev=true)
+    a = sort(abs.(eigvals(m.P)); rev = true)
     return length(a) < 2 || a[2] == 0 ? Inf : -log(a[2])
 end
 
@@ -22,7 +22,7 @@ end
 The first step `t` at which the distribution from every starting state is within total
 variation `ε` of the stationary distribution, or `nothing` if not reached by `tmax`.
 """
-function mixing_time(m::MarkovKernel; ε::Real=0.25, tmax::Integer=10^6)
+function mixing_time(m::MarkovKernel; ε::Real = 0.25, tmax::Integer = 10^6)
     stat = stationary_distribution(m)
     Pt = copy(m.P)
     for t in 1:tmax

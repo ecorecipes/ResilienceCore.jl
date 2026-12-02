@@ -29,10 +29,14 @@ end
 function lognorm(M, p)
     p == 2 && return eigmax(Symmetric((M + M') / 2))
     n = size(M, 1)
-    p == 1 && return maximum(M[j, j] + sum(abs(M[i, j]) for i in 1:n if i != j; init=0.0)
-                   for j in 1:n)
-    p == Inf && return maximum(M[i, i] + sum(abs(M[i, j]) for j in 1:n if j != i; init=0.0)
-                   for i in 1:n)
+    p == 1 && return maximum(
+        M[j, j] + sum(abs(M[i, j]) for i in 1:n if i != j; init = 0.0)
+            for j in 1:n
+    )
+    p == Inf && return maximum(
+        M[i, i] + sum(abs(M[i, j]) for j in 1:n if j != i; init = 0.0)
+            for i in 1:n
+    )
     return throw(ArgumentError("p must be 1, 2 or Inf, got $p"))
 end
 
@@ -48,10 +52,10 @@ The largest initial rate at which a perturbation can grow, per unit time or per 
 
 Positive means some perturbation grows at first (the system is *reactive*).
 """
-function reactivity(op::LinearisedDynamics{ContinuousTime}; p=default_norm(op))
+function reactivity(op::LinearisedDynamics{ContinuousTime}; p = default_norm(op))
     return lognorm(standardised(op, p), p)
 end
-function reactivity(op::LinearisedDynamics{DiscreteTime}; p=default_norm(op))
+function reactivity(op::LinearisedDynamics{DiscreteTime}; p = default_norm(op))
     return log(opnorm(standardised(op, p), p))
 end
 
@@ -61,10 +65,10 @@ end
 The standardised propagator: `exp(M t)` in continuous time, `Mᵗ` (integer `t`) in discrete time,
 with `M` the operator relative to its asymptotic growth, in weighted coordinates.
 """
-function propagator(op::LinearisedDynamics{ContinuousTime}, t::Real; p=default_norm(op))
+function propagator(op::LinearisedDynamics{ContinuousTime}, t::Real; p = default_norm(op))
     return exp(standardised(op, p) * t)
 end
-function propagator(op::LinearisedDynamics{DiscreteTime}, t::Integer; p=default_norm(op))
+function propagator(op::LinearisedDynamics{DiscreteTime}, t::Integer; p = default_norm(op))
     return standardised(op, p)^t
 end
 
@@ -74,8 +78,8 @@ end
 `‖propagator(op, t)‖_p`: the largest factor by which any perturbation is amplified at time `t`
 (Neubert & Caswell 1997), relative to asymptotic growth for a projection.
 """
-function amplification_envelope(op::LinearisedDynamics, t; p=default_norm(op))
-    return opnorm(propagator(op, t; p=p), p)
+function amplification_envelope(op::LinearisedDynamics, t; p = default_norm(op))
+    return opnorm(propagator(op, t; p = p), p)
 end
 
 # Spectral projector onto the dominant eigenspace of `M` (for projections: λ = 1 in discrete
@@ -86,19 +90,19 @@ function dominant_projector(op::LinearisedDynamics, M::Matrix{Float64})
     vals = F.values
     dom_idx = if op isa ProjectionOperator
         s = maximum(real, vals)
-        tol = 1e-10 * max(1.0, abs(s))
+        tol = 1.0e-10 * max(1.0, abs(s))
         findall(v -> abs(v - s) <= tol, vals)
     elseif op isa EquilibriumJacobian{ContinuousTime}
         s = maximum(real, vals)
-        tol = 1e-10 * max(1.0, abs(s))
+        tol = 1.0e-10 * max(1.0, abs(s))
         findall(v -> abs(real(v) - s) <= tol, vals)
     else
         r = maximum(abs, vals)
-        tol = 1e-10 * max(1.0, r)
+        tol = 1.0e-10 * max(1.0, r)
         findall(v -> abs(abs(v) - r) <= tol, vals)
     end
 
-    if length(dom_idx) == 1 && abs(imag(vals[dom_idx[1]])) <= 1e-12
+    if length(dom_idx) == 1 && abs(imag(vals[dom_idx[1]])) <= 1.0e-12
         G = eigen(Matrix(M'))
         ir = dom_idx[1]
         il = argmin(abs.(G.values .- conj(vals[ir])))
@@ -106,18 +110,18 @@ function dominant_projector(op::LinearisedDynamics, M::Matrix{Float64})
         l = real.(G.vectors[:, il])
         P1 = r * l' ./ (l' * r)
         if op isa ProjectionOperator
-            P1 .= ifelse.(abs.(P1) .< 1e-12, 0.0, P1)
+            P1 .= ifelse.(abs.(P1) .< 1.0e-12, 0.0, P1)
         end
         return P1
     end
 
     V = F.vectors
-    luV = lu(V; check=false)
+    luV = lu(V; check = false)
     if issuccess(luV)
         Vinv = inv(luV)
         P1 = real.(V[:, dom_idx] * Vinv[dom_idx, :])
         if op isa ProjectionOperator
-            P1 .= ifelse.(abs.(P1) .< 1e-12, 0.0, P1)
+            P1 .= ifelse.(abs.(P1) .< 1.0e-12, 0.0, P1)
         end
         return P1
     end
@@ -147,19 +151,23 @@ asymptotic amplification) or at `tmax`.
 The amplification of an unstable equilibrium is unbounded, so the result is `(Inf, Inf)`. The
 same is returned if the propagator overflows during the scan.
 """
-function max_amplification(op::LinearisedDynamics{ContinuousTime}; p=default_norm(op),
-                           dt::Real=0.1,
-                           tmax::Real=1e4, settle::Real=1e-8)
+function max_amplification(
+        op::LinearisedDynamics{ContinuousTime}; p = default_norm(op),
+        dt::Real = 0.1,
+        tmax::Real = 1.0e4, settle::Real = 1.0e-8
+    )
     op isa EquilibriumJacobian && !isstable(op) && return (Inf, Inf)
-    reactivity(op; p=p) ≤ 0 && return (1.0, 0.0)
+    reactivity(op; p = p) ≤ 0 && return (1.0, 0.0)
     M = standardised(op, p)
     return scan(op, M, exp(M * dt), dt, floor(Int, tmax / dt), p, settle)
 end
-function max_amplification(op::LinearisedDynamics{DiscreteTime}; p=default_norm(op),
-                           tmax::Integer=10^4,
-                           settle::Real=1e-8)
+function max_amplification(
+        op::LinearisedDynamics{DiscreteTime}; p = default_norm(op),
+        tmax::Integer = 10^4,
+        settle::Real = 1.0e-8
+    )
     op isa EquilibriumJacobian && !isstable(op) && return (Inf, Inf)
-    reactivity(op; p=p) ≤ 0 && return (1.0, 0)
+    reactivity(op; p = p) ≤ 0 && return (1.0, 0)
     M = standardised(op, p)
     best, k = scan(op, M, M, 1, tmax, p, settle)
     return isfinite(best) ? (best, round(Int, k)) : (Inf, Inf)
@@ -185,7 +193,7 @@ function scan(op, M, step, dt, nmax, p, settle)
     if converged && op isa ProjectionOperator && lim_norm > best
         best = lim_norm
     end
-    return (best, round(tbest; digits=10))
+    return (best, round(tbest; digits = 10))
 end
 
 # --- Transient attenuation and inertia (Stott et al. 2011; continuous & discrete) ---
@@ -197,11 +205,11 @@ end
 # - for p = 1 or Inf on general signed operators, 1 / ‖Φ⁻¹‖_p (0 if singular).
 function _min_propagator_norm(op::LinearisedDynamics, Φ::AbstractMatrix, p)
     if op isa ProjectionOperator && p == 1
-        return max(0.0, Float64(minimum(sum(Φ; dims=1))))
+        return max(0.0, Float64(minimum(sum(Φ; dims = 1))))
     elseif p == 2
         return Float64(minimum(svdvals(Φ)))
     else
-        F = lu(Matrix{Float64}(Φ); check=false)
+        F = lu(Matrix{Float64}(Φ); check = false)
         issuccess(F) || return 0.0
         invΦ = inv(F)
         all(isfinite, invΦ) || return 0.0
@@ -222,18 +230,22 @@ The lower transient envelope ``\\underline{\\rho}(t)`` at time `t >= 0`:
   ``\\sigma_{\\min}(\\Phi(t))``, the minimum perturbation magnitude at time `t` over all
   unit-norm perturbations.
 """
-function attenuation_envelope(op::LinearisedDynamics{ContinuousTime}, t::Real;
-                              p=default_norm(op))
+function attenuation_envelope(
+        op::LinearisedDynamics{ContinuousTime}, t::Real;
+        p = default_norm(op)
+    )
     t >= 0 || throw(ArgumentError("t must be non-negative, got $t"))
     t == 0 && return 1.0
-    return _min_propagator_norm(op, propagator(op, t; p=p), p)
+    return _min_propagator_norm(op, propagator(op, t; p = p), p)
 end
 
-function attenuation_envelope(op::LinearisedDynamics{DiscreteTime}, t::Integer;
-                              p=default_norm(op))
+function attenuation_envelope(
+        op::LinearisedDynamics{DiscreteTime}, t::Integer;
+        p = default_norm(op)
+    )
     t >= 0 || throw(ArgumentError("t must be non-negative, got $t"))
     t == 0 && return 1.0
-    return _min_propagator_norm(op, propagator(op, t; p=p), p)
+    return _min_propagator_norm(op, propagator(op, t; p = p), p)
 end
 
 """
@@ -243,13 +255,15 @@ Upper first-step transient bound ``\\overline{\\rho}_1``: `‖propagator(op, 1)�
 time (equal to `exp(reactivity(op))`), or `amplification_envelope(op, t; p = p)` at unit horizon
 `t = 1.0` in continuous time.
 """
-function first_step_amplification(op::LinearisedDynamics{DiscreteTime}; p=default_norm(op))
+function first_step_amplification(op::LinearisedDynamics{DiscreteTime}; p = default_norm(op))
     return opnorm(standardised(op, p), p)
 end
 
-function first_step_amplification(op::LinearisedDynamics{ContinuousTime}; t::Real=1.0,
-                                  p=default_norm(op))
-    return amplification_envelope(op, t; p=p)
+function first_step_amplification(
+        op::LinearisedDynamics{ContinuousTime}; t::Real = 1.0,
+        p = default_norm(op)
+    )
+    return amplification_envelope(op, t; p = p)
 end
 
 """
@@ -259,13 +273,15 @@ First-step transient attenuation ``\\underline{\\rho}_1``: the worst-case initia
 (`attenuation_envelope(op, 1; p = p)`) in discrete time, or at horizon `t = 1.0`
 (`attenuation_envelope(op, t; p = p)`) in continuous time.
 """
-function first_step_attenuation(op::LinearisedDynamics{DiscreteTime}; p=default_norm(op))
-    return attenuation_envelope(op, 1; p=p)
+function first_step_attenuation(op::LinearisedDynamics{DiscreteTime}; p = default_norm(op))
+    return attenuation_envelope(op, 1; p = p)
 end
 
-function first_step_attenuation(op::LinearisedDynamics{ContinuousTime}; t::Real=1.0,
-                                p=default_norm(op))
-    return attenuation_envelope(op, t; p=p)
+function first_step_attenuation(
+        op::LinearisedDynamics{ContinuousTime}; t::Real = 1.0,
+        p = default_norm(op)
+    )
+    return attenuation_envelope(op, t; p = p)
 end
 
 """
@@ -277,7 +293,7 @@ equals ``\\max_j v_j`` (Stott et al. 2011); for an [`EquilibriumJacobian`](@ref)
 it is the spectral condition number ``\\|P_1\\|_2 \\ge 1`` measuring non-normal amplification of
 the slowest-decaying mode.
 """
-function upper_inertia(op::LinearisedDynamics; p=default_norm(op))
+function upper_inertia(op::LinearisedDynamics; p = default_norm(op))
     M = standardised(op, p)
     return opnorm(dominant_projector(op, Matrix{Float64}(M)), p)
 end
@@ -290,7 +306,7 @@ Asymptotic lower bound on transient inertia ``\\underline{\\rho}_\\infty``: the 
 for a [`ProjectionOperator`](@ref) with `p = 1`, where it equals ``\\min_j v_j``; over all unit
 vectors for an [`EquilibriumJacobian`](@ref), where it is `0` whenever `rank(P_1) < n`).
 """
-function lower_inertia(op::LinearisedDynamics; p=default_norm(op))
+function lower_inertia(op::LinearisedDynamics; p = default_norm(op))
     M = standardised(op, p)
     P1 = dominant_projector(op, Matrix{Float64}(M))
     return max(0.0, _min_propagator_norm(op, P1, p))
@@ -322,7 +338,7 @@ function _scan_attenuation(op::LinearisedDynamics, M, step, dt, nmax, p, settle)
     if converged && lim_val < best
         best = lim_val
     end
-    return max(0.0, best), round(tbest; digits=10)
+    return max(0.0, best), round(tbest; digits = 10)
 end
 
 """
@@ -338,18 +354,22 @@ For any [`ProjectionOperator`](@ref) with `p = 1`, satisfies
 ``0 \\le \\underline{\\rho}_{\\max} \\le \\underline{\\rho}_1 \\le 1`` and
 ``\\underline{\\rho}_{\\max} \\le \\underline{\\rho}_\\infty``.
 """
-function max_attenuation(op::LinearisedDynamics{DiscreteTime}; p=default_norm(op),
-                         tmax::Integer=10^4, settle::Real=1e-8,
-                         return_time::Bool=false)
+function max_attenuation(
+        op::LinearisedDynamics{DiscreteTime}; p = default_norm(op),
+        tmax::Integer = 10^4, settle::Real = 1.0e-8,
+        return_time::Bool = false
+    )
     tmax >= 1 || throw(ArgumentError("tmax must be at least 1, got $tmax"))
     M = standardised(op, p)
     best, tbest = _scan_attenuation(op, M, M, 1, tmax, p, settle)
     return return_time ? (best, round(Int, tbest)) : best
 end
 
-function max_attenuation(op::LinearisedDynamics{ContinuousTime}; p=default_norm(op),
-                         dt::Real=0.1, tmax::Real=1e4, settle::Real=1e-8,
-                         return_time::Bool=false)
+function max_attenuation(
+        op::LinearisedDynamics{ContinuousTime}; p = default_norm(op),
+        dt::Real = 0.1, tmax::Real = 1.0e4, settle::Real = 1.0e-8,
+        return_time::Bool = false
+    )
     dt > 0 || throw(ArgumentError("dt must be positive, got $dt"))
     tmax > 0 || throw(ArgumentError("tmax must be positive, got $tmax"))
     M = standardised(op, p)
@@ -377,7 +397,7 @@ projector in weighted coordinates.
 
 Satisfies ``\\underline{\\rho}_\\infty \\le \\rho_\\infty(x_0) \\le \\overline{\\rho}_\\infty``.
 """
-function case_inertia(op::LinearisedDynamics, x0::AbstractVector; p=default_norm(op))
+function case_inertia(op::LinearisedDynamics, x0::AbstractVector; p = default_norm(op))
     y0 = _weighted_initial(op, x0, p)
     M = standardised(op, p)
     P1 = dominant_projector(op, Matrix{Float64}(M))
@@ -411,7 +431,7 @@ function _scan_case_attenuation(op::LinearisedDynamics, M, step, y0, dt, nmax, p
     if converged && lim_val < best
         best = lim_val
     end
-    return max(0.0, best), round(tbest; digits=10)
+    return max(0.0, best), round(tbest; digits = 10)
 end
 
 """
@@ -424,9 +444,11 @@ normalised magnitude ``\\min_{t \\ge 0} \\|\\Phi(t) \\hat{x}_0\\|_p`` along the 
 
 Returns a scalar `Float64` by default, or `(value, t_min)` when `return_time = true`.
 """
-function case_attenuation(op::LinearisedDynamics{DiscreteTime}, x0::AbstractVector;
-                          p=default_norm(op), tmax::Integer=10^4,
-                          settle::Real=1e-8, return_time::Bool=false)
+function case_attenuation(
+        op::LinearisedDynamics{DiscreteTime}, x0::AbstractVector;
+        p = default_norm(op), tmax::Integer = 10^4,
+        settle::Real = 1.0e-8, return_time::Bool = false
+    )
     tmax >= 1 || throw(ArgumentError("tmax must be at least 1, got $tmax"))
     y0 = _weighted_initial(op, x0, p)
     M = standardised(op, p)
@@ -434,9 +456,11 @@ function case_attenuation(op::LinearisedDynamics{DiscreteTime}, x0::AbstractVect
     return return_time ? (best, round(Int, tbest)) : best
 end
 
-function case_attenuation(op::LinearisedDynamics{ContinuousTime}, x0::AbstractVector;
-                          p=default_norm(op), dt::Real=0.1, tmax::Real=1e4,
-                          settle::Real=1e-8, return_time::Bool=false)
+function case_attenuation(
+        op::LinearisedDynamics{ContinuousTime}, x0::AbstractVector;
+        p = default_norm(op), dt::Real = 0.1, tmax::Real = 1.0e4,
+        settle::Real = 1.0e-8, return_time::Bool = false
+    )
     dt > 0 || throw(ArgumentError("dt must be positive, got $dt"))
     tmax > 0 || throw(ArgumentError("tmax must be positive, got $tmax"))
     y0 = _weighted_initial(op, x0, p)
@@ -456,24 +480,32 @@ Summarise transient amplification, attenuation, and inertia metrics for `op` as 
 `max_attenuation_time`, `upper_inertia`, and `lower_inertia` (plus `case_attenuation`,
 `case_attenuation_time`, and `case_inertia` when `x0` is provided).
 """
-function transient_summary(op::LinearisedDynamics,
-                           x0::Union{AbstractVector,Nothing}=nothing;
-                           p=default_norm(op), kwargs...)
-    amp_max, amp_t = max_amplification(op; p=p, kwargs...)
-    att_max, att_t = max_attenuation(op; p=p, return_time=true, kwargs...)
-    base_nt = (first_step_amplification=first_step_amplification(op; p=p),
-               max_amplification=amp_max,
-               max_amplification_time=amp_t,
-               first_step_attenuation=first_step_attenuation(op; p=p),
-               max_attenuation=att_max,
-               max_attenuation_time=att_t,
-               upper_inertia=upper_inertia(op; p=p),
-               lower_inertia=lower_inertia(op; p=p))
+function transient_summary(
+        op::LinearisedDynamics,
+        x0::Union{AbstractVector, Nothing} = nothing;
+        p = default_norm(op), kwargs...
+    )
+    amp_max, amp_t = max_amplification(op; p = p, kwargs...)
+    att_max, att_t = max_attenuation(op; p = p, return_time = true, kwargs...)
+    base_nt = (
+        first_step_amplification = first_step_amplification(op; p = p),
+        max_amplification = amp_max,
+        max_amplification_time = amp_t,
+        first_step_attenuation = first_step_attenuation(op; p = p),
+        max_attenuation = att_max,
+        max_attenuation_time = att_t,
+        upper_inertia = upper_inertia(op; p = p),
+        lower_inertia = lower_inertia(op; p = p),
+    )
     x0 === nothing && return base_nt
-    c_att, c_t = case_attenuation(op, x0; p=p, return_time=true, kwargs...)
-    c_in = case_inertia(op, x0; p=p)
-    return merge(base_nt,
-                 (case_attenuation=c_att,
-                  case_attenuation_time=c_t,
-                  case_inertia=c_in))
+    c_att, c_t = case_attenuation(op, x0; p = p, return_time = true, kwargs...)
+    c_in = case_inertia(op, x0; p = p)
+    return merge(
+        base_nt,
+        (
+            case_attenuation = c_att,
+            case_attenuation_time = c_t,
+            case_inertia = c_in,
+        )
+    )
 end
