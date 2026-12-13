@@ -11,7 +11,7 @@ The asymptotic growth rate of a density-independent model: the dominant eigenval
 projection matrix (per step), the spectral abscissa of a generator (per unit time), or
 `λ(period map)^(1/period)` for a periodic model. Not defined for equilibria, which do not grow.
 """
-growth_rate(op::ProjectionOperator{DiscreteTime}) = spectral_radius(op.A)
+growth_rate(op::ProjectionOperator{DiscreteTime}) = EcologicalInterfaces.dominant_eigenvalue(op.A)
 growth_rate(op::ProjectionOperator{ContinuousTime}) = spectral_abscissa(op.A)
 function growth_rate(p::PeriodicOperator{<:ProjectionOperator})
     return growth_rate(monodromy(p))^(1 / period(p))
