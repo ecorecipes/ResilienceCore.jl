@@ -113,3 +113,95 @@ end
 function press_sign_determinacy(s::SignPattern; kwargs...)
     return press_sign_determinacy(Random.default_rng(), s; kwargs...)
 end
+
+"""
+    sign_dual_conjugacy(S1::SignPattern, S2::SignPattern)
+        -> (is_dual, signs, D, flipped_indices, press_sign_map)
+
+Test whether two sign patterns are **diagonally sign-conjugate**, i.e., whether there exists
+a diagonal sign matrix ``D = \\operatorname{diag}(d_1, \\dots, d_n)`` with
+``d_i \\in \\{-1, +1\\}`` such that ``D S_1 D = S_2`` (and `S1.unknown == S2.unknown`).
+
+Diagonally sign-conjugate Jacobians share identical eigenvalues, identical
+[`quasi_sign_stability`](@ref), and identical magnitude distributions of ``-J^{-1}``, but
+flip the signs of press responses according to ``(-J_2^{-1})_{ij} = d_i d_j (-J_1^{-1})_{ij}``
+— for instance, Holt's shared-enemy apparent competition is the exact diagonal sign-dual
+(`d = [+1, +1, -1]`) of shared-resource exploitative competition, inverting every response
+to pressing the shared pool.
+
+Runs in ``O(n^2)`` time via graph 2-colouring of off-diagonal sign ratios. Returns:
+- `is_dual::Bool`: whether such a `D` exists;
+- `signs::Union{Nothing, Vector{Int8}}`: the sign vector `d` (with `+1` on the first node of
+  each connected component), or `nothing` if not dual;
+- `D::Union{Nothing, Diagonal{Int8, Vector{Int8}}}`: `Diagonal(signs)`, or `nothing`;
+- `flipped_indices::Vector{Int}`: indices with `signs[i] == -1`;
+- `press_sign_map::Union{Nothing, Matrix{Int8}}`: `signs * signs'` giving the entrywise
+  sign multiplier between `-J_1⁻¹` and `-J_2⁻¹` (or `nothing`).
+"""
+function sign_dual_conjugacy(S1::SignPattern, S2::SignPattern)
+    n = size(S1, 1)
+    no_dual = (
+        is_dual = false,
+        signs = nothing,
+        D = nothing,
+        flipped_indices = Int[],
+        press_sign_map = nothing,
+    )
+    size(S2) == (n, n) || return no_dual
+    S1.unknown == S2.unknown || return no_dual
+
+    A, B = S1.S, S2.S
+    for i in 1:n
+        A[i, i] == B[i, i] || return no_dual
+    end
+    for i in 1:n, j in 1:n
+        (A[i, j] == 0) == (B[i, j] == 0) || return no_dual
+    end
+
+    # Build undirected edge constraints: for every nonzero (i, j) with i != j,
+    # d[i] * d[j] must equal ratio = A[i, j] * B[i, j] ∈ {-1, +1}.
+    d = zeros(Int8, n)
+    queue = Int[]
+    for start in 1:n
+        d[start] != 0 && continue
+        d[start] = Int8(1)
+        empty!(queue)
+        push!(queue, start)
+        head = 1
+        while head <= length(queue)
+            u = queue[head]
+            head += 1
+            for v in 1:n
+                v == u && continue
+                has_uv = A[u, v] != 0
+                has_vu = A[v, u] != 0
+                (has_uv || has_vu) || continue
+                ratio = has_uv ? Int8(A[u, v] * B[u, v]) : Int8(A[v, u] * B[v, u])
+                if has_uv && has_vu && Int8(A[v, u] * B[v, u]) != ratio
+                    return no_dual
+                end
+                expected = Int8(d[u] * ratio)
+                if d[v] == 0
+                    d[v] = expected
+                    push!(queue, v)
+                elseif d[v] != expected
+                    return no_dual
+                end
+            end
+        end
+    end
+
+    # Final exact verification
+    Dmat = Diagonal(d)
+    for i in 1:n, j in 1:n
+        Int8(d[i]) * A[i, j] * Int8(d[j]) == B[i, j] || return no_dual
+    end
+
+    return (
+        is_dual = true,
+        signs = d,
+        D = Dmat,
+        flipped_indices = findall(==(Int8(-1)), d),
+        press_sign_map = Int8.(d * d'),
+    )
+end

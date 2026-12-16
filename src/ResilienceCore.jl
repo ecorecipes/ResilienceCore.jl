@@ -17,7 +17,7 @@ using Dates: Dates, DateTime, @dateformat_str
 using EcologicalInterfaces: EcologicalInterfaces
 using LinearAlgebra: I, Diagonal, Symmetric, dot, eigen, eigmax, eigvals, inv, issuccess,
     kron, lu, mul!, norm, opnorm,
-    svdvals, sylvester, tr
+    svd, svdvals, sylvester, tr
 using Random: Random, AbstractRNG
 using StructuredPopulationCore: AbstractTimeSemantics, ContinuousTime, DiscreteTime,
     ContinuousDomain, DiscreteDomain,
@@ -34,19 +34,20 @@ export LinearisedDynamics, EquilibriumJacobian, ContinuousJacobian, DiscreteJaco
     ProjectionMatrix, Generator, PeriodicOperator, MarkovKernel
 export timesemantics, operator, monodromy, period
 export growth_rate, resilience, isstable, reactivity, amplification_envelope,
-    max_amplification, propagator
+    max_amplification, propagator, henrici_departure, optimal_reactivity_direction,
+    optimal_amplification_direction, kreiss_constant
 export attenuation_envelope, first_step_amplification, first_step_attenuation,
     max_attenuation,
     upper_inertia, lower_inertia, case_attenuation, case_inertia, transient_summary
-export RecoveryDebtResult, RecoveryTrajectory, recovery_debt, resistance_index,
+export RecoveryDebtResult, RecoveryTrajectory, MultivariateRecoveryDebtResult,
+    recovery_debt, multivariate_recovery_debt, resistance_index,
     recovery_rate, recovery_time
 export pulse_covariance, median_reactivity, median_displacement, median_max_amplification,
     median_resilience
-export sensitivity_matrix, press_sensitivity, total_sensitivity, stochastic_invariability,
-    growth_sensitivity,
-    elasticity
+export sensitivity_matrix, press_sensitivity, total_sensitivity, parameter_press_sensitivity,
+    stochastic_invariability, growth_sensitivity, elasticity
 export stationary_distribution, mixing_time
-export SignPattern, quasi_sign_stability, press_sign_determinacy
+export SignPattern, quasi_sign_stability, press_sign_determinacy, sign_dual_conjugacy
 export applicable_metrics
 export state, present_species, with_mortality, without_species, jacobian, richness,
     abundances, linearise

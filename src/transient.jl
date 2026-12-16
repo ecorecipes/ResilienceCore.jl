@@ -509,3 +509,328 @@ function transient_summary(
         )
     )
 end
+
+# --- Non-normality, optimal transient perturbation directions, and Kreiss constant ---
+
+function _orient_unit(v::AbstractVector{<:Real})
+    u = Float64.(collect(v))
+    nv = norm(u)
+    nv > 0.0 || return u
+    u ./= nv
+    idx = argmax(abs.(u))
+    u[idx] < 0.0 && (u .= -u)
+    return u
+end
+
+function _unstandardise_direction(op::LinearisedDynamics, v::AbstractVector{<:Real}, p)
+    d = norm_weights(weights(op), p)
+    x = Float64.(v) ./ d
+    return _orient_unit(x)
+end
+
+"""
+    henrici_departure(M::AbstractMatrix; normalized = false)
+    henrici_departure(op::LinearisedDynamics; p = default_norm(op), normalized = false)
+
+Henrici's departure from normality (Trefethen & Embree 2005):
+
+```math
+d_F(M) = \\sqrt{\\max\\!\\left(0, \\|M\\|_F^2 - \\sum_{i=1}^n |\\lambda_i(M)|^2\\right)}.
+```
+
+Equals `0.0` if and only if `M` is normal (`M'M = MM'`). When `normalized = true`, returns
+``d_F(M) / \\|M\\|_F`` in `[0, 1]` (or `0.0` when `M == 0`). For a [`LinearisedDynamics`](@ref)
+operator, evaluates on `standardised(op, p)`.
+"""
+function henrici_departure(M::AbstractMatrix{<:Real}; normalized::Bool = false)
+    checksquare(M, "M")
+    Mf = Matrix{Float64}(M)
+    frob2 = sum(abs2, Mf)
+    frob2 == 0.0 && return 0.0
+    eig2 = sum(abs2, eigvals(Mf))
+    df = sqrt(max(0.0, frob2 - eig2))
+    return normalized ? df / sqrt(frob2) : df
+end
+
+function henrici_departure(
+        op::LinearisedDynamics; p = default_norm(op), normalized::Bool = false
+    )
+    return henrici_departure(standardised(op, p); normalized = normalized)
+end
+
+"""
+    optimal_reactivity_direction(op::LinearisedDynamics; p = default_norm(op))
+        -> (value, direction)
+
+Compute both [`reactivity`](@ref) and a unit-norm initial perturbation `direction` (in the
+original state coordinates of `op`) that achieves the maximal initial amplification rate.
+
+- For continuous time with `p = 2`, `direction` is obtained from the dominant eigenvector of
+  the Hermitian part ``(M + M^\\top)/2`` (Neubert & Caswell 1997).
+- For discrete time with `p = 2`, `direction` is obtained from the leading right singular
+  vector of `M`.
+- For `p = 1` or `p = Inf`, returns an extremal coordinate/sign vector achieving the matrix
+  norm or logarithmic norm.
+"""
+function optimal_reactivity_direction(
+        op::LinearisedDynamics{ContinuousTime}; p = default_norm(op)
+    )
+    M = standardised(op, p)
+    n = size(M, 1)
+    if p == 2
+        F = eigen(Symmetric(0.5 .* (M .+ M')))
+        idx = argmax(F.values)
+        val = Float64(F.values[idx])
+        dir = _unstandardise_direction(op, F.vectors[:, idx], p)
+        return (value = val, direction = dir)
+    elseif p == 1
+        scores = [
+            M[j, j] + sum(abs(M[i, j]) for i in 1:n if i != j; init = 0.0)
+                for j in 1:n
+        ]
+        jstar = argmax(scores)
+        e = zeros(Float64, n)
+        e[jstar] = 1.0
+        return (value = Float64(scores[jstar]), direction = _unstandardise_direction(op, e, p))
+    elseif p == Inf
+        scores = [
+            M[i, i] + sum(abs(M[i, j]) for j in 1:n if j != i; init = 0.0)
+                for i in 1:n
+        ]
+        istar = argmax(scores)
+        v = [j == istar ? 1.0 : (M[istar, j] >= 0.0 ? 1.0 : -1.0) for j in 1:n]
+        return (value = Float64(scores[istar]), direction = _unstandardise_direction(op, v, p))
+    else
+        throw(ArgumentError("p must be 1, 2 or Inf, got $p"))
+    end
+end
+
+function optimal_reactivity_direction(
+        op::LinearisedDynamics{DiscreteTime}; p = default_norm(op)
+    )
+    M = standardised(op, p)
+    n = size(M, 1)
+    if p == 2
+        F = svd(M)
+        val = log(Float64(F.S[1]))
+        dir = _unstandardise_direction(op, F.V[:, 1], p)
+        return (value = val, direction = dir)
+    elseif p == 1
+        col_norms = [sum(abs, view(M, :, j)) for j in 1:n]
+        jstar = argmax(col_norms)
+        e = zeros(Float64, n)
+        e[jstar] = 1.0
+        return (value = log(Float64(col_norms[jstar])), direction = _unstandardise_direction(op, e, p))
+    elseif p == Inf
+        row_norms = [sum(abs, view(M, i, :)) for i in 1:n]
+        istar = argmax(row_norms)
+        v = [M[istar, j] >= 0.0 ? 1.0 : -1.0 for j in 1:n]
+        return (value = log(Float64(row_norms[istar])), direction = _unstandardise_direction(op, v, p))
+    else
+        throw(ArgumentError("p must be 1, 2 or Inf, got $p"))
+    end
+end
+
+"""
+    optimal_amplification_direction(op::LinearisedDynamics, t; p = default_norm(op))
+        -> (value, direction, response)
+    optimal_amplification_direction(op::LinearisedDynamics; p = default_norm(op), kwargs...)
+        -> (value, time, direction, response)
+
+Compute the optimal unit initial perturbation `direction` (in original state coordinates)
+and normalised response `response` that achieve [`amplification_envelope`](@ref)`(op, t; p)`
+at horizon `t` (via leading singular vectors of `propagator(op, t; p)` for `p = 2`, or
+extremal column/row directions for `p = 1, Inf`).
+
+When `t` is omitted, evaluates at the peak time returned by [`max_amplification`](@ref).
+"""
+function optimal_amplification_direction(
+        op::LinearisedDynamics, t; p = default_norm(op)
+    )
+    Φ = propagator(op, t; p = p)
+    n = size(Φ, 1)
+    if p == 2
+        F = svd(Φ)
+        val = Float64(F.S[1])
+        v = _unstandardise_direction(op, F.V[:, 1], p)
+        u = _unstandardise_direction(op, F.U[:, 1], p)
+        return (value = val, direction = v, response = u)
+    elseif p == 1
+        col_norms = [sum(abs, view(Φ, :, j)) for j in 1:n]
+        jstar = argmax(col_norms)
+        e = zeros(Float64, n)
+        e[jstar] = 1.0
+        resp = _unstandardise_direction(op, Φ[:, jstar], p)
+        return (value = Float64(col_norms[jstar]), direction = _unstandardise_direction(op, e, p), response = resp)
+    elseif p == Inf
+        row_norms = [sum(abs, view(Φ, i, :)) for i in 1:n]
+        istar = argmax(row_norms)
+        v_std = [Φ[istar, j] >= 0.0 ? 1.0 : -1.0 for j in 1:n]
+        resp = _unstandardise_direction(op, Φ * v_std, p)
+        return (value = Float64(row_norms[istar]), direction = _unstandardise_direction(op, v_std, p), response = resp)
+    else
+        throw(ArgumentError("p must be 1, 2 or Inf, got $p"))
+    end
+end
+
+function optimal_amplification_direction(
+        op::LinearisedDynamics{ContinuousTime}; p = default_norm(op), kwargs...
+    )
+    val, tmax = max_amplification(op; p = p, kwargs...)
+    if !isfinite(val)
+        n = size(operator(op), 1)
+        return (value = Inf, time = Inf, direction = fill(NaN, n), response = fill(NaN, n))
+    end
+    res = optimal_amplification_direction(op, tmax; p = p)
+    return (value = res.value, time = tmax, direction = res.direction, response = res.response)
+end
+
+function optimal_amplification_direction(
+        op::LinearisedDynamics{DiscreteTime}; p = default_norm(op), kwargs...
+    )
+    val, tmax = max_amplification(op; p = p, kwargs...)
+    if !isfinite(val)
+        n = size(operator(op), 1)
+        return (value = Inf, time = Inf, direction = fill(NaN, n), response = fill(NaN, n))
+    end
+    res = optimal_amplification_direction(op, Int(tmax); p = p)
+    return (value = res.value, time = Int(tmax), direction = res.direction, response = res.response)
+end
+
+"""
+    kreiss_constant(op::LinearisedDynamics; n_omega = 120, n_r = 40)
+        -> (value, z_opt, lower_bound_amplification)
+
+Compute a numerical lower-bound estimate of the Euclidean Kreiss constant ``\\mathcal{K}(M)``
+of `M = standardised(op, 2)` (Trefethen & Embree 2005):
+
+- Continuous time (stable `M`):
+  ``\\mathcal{K}(M) = \\sup_{\\operatorname{Re}(z) > 0} \\operatorname{Re}(z)\\,\\|(zI - M)^{-1}\\|_2``.
+- Discrete time (stable `M`):
+  ``\\mathcal{K}(M) = \\sup_{|z| > 1} (|z| - 1)\\,\\|(zI - M)^{-1}\\|_2``.
+
+By the Kreiss Matrix Theorem, ``\\mathcal{K}(M) \\le \\sup_{t \\ge 0} \\|\\Phi(t)\\|_2``
+(so `lower_bound_amplification == value`) and ``\\mathcal{K}(M) = 1`` for any normal matrix.
+Returns `value = Inf` for unstable equilibria.
+"""
+function kreiss_constant(
+        op::LinearisedDynamics{ContinuousTime};
+        n_omega::Integer = 120, n_r::Integer = 40
+    )
+    op isa EquilibriumJacobian && !isstable(op) &&
+        return (value = Inf, z_opt = ComplexF64(NaN, NaN), lower_bound_amplification = Inf)
+    M = standardised(op, 2)
+    n = size(M, 1)
+    scale = max(opnorm(M, 2), 1.0)
+    ev = eigvals(M)
+    xs = [scale * 10.0^e for e in range(-4.0, 2.0; length = max(8, Int(n_r)))]
+    wmax = max(2.0 * scale, 2.0 * maximum(abs ∘ imag, ev; init = 0.0))
+    omegas_base = collect(range(-wmax, wmax; length = max(16, Int(n_omega))))
+    omegas = sort!(unique(vcat(omegas_base, 0.0, imag.(ev))))
+
+    In = Matrix{ComplexF64}(I, n, n)
+    Mc = Matrix{ComplexF64}(M)
+    best_val = 1.0
+    best_z = ComplexF64(Inf, 0.0)
+    for x in xs
+        for ω in omegas
+            z = ComplexF64(x, ω)
+            smin = minimum(svdvals(z .* In .- Mc))
+            val = smin > 0.0 ? x / smin : Inf
+            if val > best_val
+                best_val = val
+                best_z = z
+            end
+        end
+    end
+    # Coordinate-refinement polish around best_z
+    if isfinite(best_val) && isfinite(real(best_z))
+        dx = max(0.25 * real(best_z), 1.0e-5 * scale)
+        dw = max(0.25 * max(abs(imag(best_z)), scale / n_omega), 1.0e-5 * scale)
+        cx, cw = real(best_z), imag(best_z)
+        for _ in 1:18
+            improved = false
+            for (sx, sw) in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
+                nx = cx + sx * dx
+                nx > 0.0 || continue
+                nw = cw + sw * dw
+                z = ComplexF64(nx, nw)
+                smin = minimum(svdvals(z .* In .- Mc))
+                val = smin > 0.0 ? nx / smin : Inf
+                if val > best_val
+                    best_val = val
+                    best_z = z
+                    cx, cw = nx, nw
+                    improved = true
+                end
+            end
+            if !improved
+                dx *= 0.5
+                dw *= 0.5
+            end
+        end
+    end
+    return (value = best_val, z_opt = best_z, lower_bound_amplification = best_val)
+end
+
+function kreiss_constant(
+        op::LinearisedDynamics{DiscreteTime};
+        n_omega::Integer = 120, n_r::Integer = 40
+    )
+    op isa EquilibriumJacobian && !isstable(op) &&
+        return (value = Inf, z_opt = ComplexF64(NaN, NaN), lower_bound_amplification = Inf)
+    M = standardised(op, 2)
+    n = size(M, 1)
+    ev = eigvals(M)
+    dr_grid = [10.0^e for e in range(-4.0, 1.5; length = max(8, Int(n_r)))]
+    thetas_base = collect(range(0.0, 2.0 * Float64(pi); length = max(16, Int(n_omega)) + 1))[1:(end - 1)]
+    thetas = sort!(unique(vcat(thetas_base, angle.(ev))))
+
+    In = Matrix{ComplexF64}(I, n, n)
+    Mc = Matrix{ComplexF64}(M)
+    best_val = 1.0
+    best_z = ComplexF64(Inf, 0.0)
+    best_dr = Inf
+    best_th = 0.0
+    for dr in dr_grid
+        r = 1.0 + dr
+        for θ in thetas
+            z = r * cis(θ)
+            smin = minimum(svdvals(z .* In .- Mc))
+            val = smin > 0.0 ? dr / smin : Inf
+            if val > best_val
+                best_val = val
+                best_z = z
+                best_dr = dr
+                best_th = θ
+            end
+        end
+    end
+    if isfinite(best_val) && isfinite(best_dr)
+        ddr = max(0.25 * best_dr, 1.0e-5)
+        dth = Float64(pi) / max(16, Int(n_omega))
+        for _ in 1:18
+            improved = false
+            for (sr, st) in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
+                ndr = best_dr + sr * ddr
+                ndr > 0.0 || continue
+                nth = best_th + st * dth
+                z = (1.0 + ndr) * cis(nth)
+                smin = minimum(svdvals(z .* In .- Mc))
+                val = smin > 0.0 ? ndr / smin : Inf
+                if val > best_val
+                    best_val = val
+                    best_z = z
+                    best_dr = ndr
+                    best_th = nth
+                    improved = true
+                end
+            end
+            if !improved
+                ddr *= 0.5
+                dth *= 0.5
+            end
+        end
+    end
+    return (value = best_val, z_opt = best_z, lower_bound_amplification = best_val)
+end

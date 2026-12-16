@@ -373,3 +373,123 @@ function recovery_time(
     t = collect(0.0:Float64(length(y) - 1))
     return recovery_time(t, y, ref; tol = tol, sustained = sustained)
 end
+
+"""
+    MultivariateRecoveryDebtResult
+
+Summary of multivariate post-disturbance recovery debt across multiple state variables, with
+explicit non-recovery / tipping truncation diagnostics.
+
+# Fields
+- `per_variable::Vector{RecoveryDebtResult{Float64}}`: per-variable recovery debt results
+- `total_absolute::Float64`: weighted sum of absolute recovery debts across variables
+- `mean_fractional::Float64`: unweighted arithmetic mean of finite per-variable fractional debts
+- `weighted_fractional::Float64`: weighted mean of finite per-variable fractional debts
+- `recovered::BitVector`: whether each variable returned within `recovery_tol` of its reference
+- `all_recovered::Bool`: `all(recovered)`
+- `truncated::Bool`: `!all_recovered` (warns that finite-horizon debt is truncated by slow
+  transients, saddle-node ghosts, or tipping to an alternative attractor)
+- `final_relative_error::Vector{Float64}`: `|y_i(t_end) - ref_i(t_end)| / max(|ref_i(t_end)|, eps)`
+- `duration::Float64`: horizon length `t[end] - t[1]`
+- `method::Symbol`: quadrature rule (`:trapezoidal` or `:simpson`)
+"""
+struct MultivariateRecoveryDebtResult
+    per_variable::Vector{RecoveryDebtResult{Float64}}
+    total_absolute::Float64
+    mean_fractional::Float64
+    weighted_fractional::Float64
+    recovered::BitVector
+    all_recovered::Bool
+    truncated::Bool
+    final_relative_error::Vector{Float64}
+    duration::Float64
+    method::Symbol
+end
+
+"""
+    multivariate_recovery_debt(t::AbstractVector, U::AbstractMatrix, ref::AbstractVector;
+                               weights = nothing, method = :trapezoidal,
+                               clamp_deficit = true, recovery_tol = 0.05,
+                               sustained = true) -> MultivariateRecoveryDebtResult
+    multivariate_recovery_debt(t::AbstractVector, u_series::AbstractVector{<:AbstractVector},
+                               ref::AbstractVector; kwargs...) -> MultivariateRecoveryDebtResult
+
+Compute multivariate [`recovery_debt`](@ref) across `m` state variables over timestamps `t`,
+where `U` is `m × length(t)` (rows are state variables, columns are time points) or
+`u_series` is a vector of state vectors (e.g. SciML `sol.u` or `DynamicalResilience.recovery`
+trajectories).
+
+In addition to per-variable and aggregated debts, checks whether each variable actually
+returned within relative tolerance `recovery_tol` of `ref` (setting `truncated = true` when
+any variable fails to recover within the simulation window, e.g. under tipping or ghost
+transients).
+"""
+function multivariate_recovery_debt(
+        t::AbstractVector{<:Real}, U::AbstractMatrix{<:Real}, ref::AbstractVector;
+        weights::Union{Nothing, AbstractVector{<:Real}} = nothing,
+        method::Symbol = :trapezoidal, clamp_deficit::Bool = true,
+        recovery_tol::Real = 0.05, sustained::Bool = true
+    )
+    m, n = size(U)
+    m >= 1 || throw(ArgumentError("U must have at least one variable row"))
+    length(t) == n ||
+        throw(DimensionMismatch("U has $n columns for $(length(t)) time points"))
+    length(ref) == m ||
+        throw(DimensionMismatch("ref has $(length(ref)) entries for $m variables"))
+    w = if weights === nothing
+        ones(Float64, m)
+    else
+        length(weights) == m && all(>(0), weights) ||
+            throw(ArgumentError("weights must be $m positive numbers"))
+        Float64.(collect(weights))
+    end
+    w_norm = w ./ sum(w)
+
+    tf = Float64.(t)
+    per_var = Vector{RecoveryDebtResult{Float64}}(undef, m)
+    rec = BitVector(undef, m)
+    final_err = Vector{Float64}(undef, m)
+    for i in 1:m
+        yi = Float64.(view(U, i, :))
+        ri = ref[i]
+        per_var[i] = recovery_debt(tf, yi, ri; method = method, clamp_deficit = clamp_deficit)
+        rt = recovery_time(tf, yi, ri; tol = recovery_tol, sustained = sustained)
+        rec[i] = isfinite(rt)
+        r_vec = _resolve_reference(tf, ri)
+        final_err[i] = abs(yi[end] - r_vec[end]) / max(abs(r_vec[end]), eps(Float64))
+    end
+
+    total_abs = sum(w[i] * per_var[i].absolute for i in 1:m)
+    fin_idx = findall(i -> isfinite(per_var[i].fractional), 1:m)
+    mean_frac = isempty(fin_idx) ? NaN :
+        sum(per_var[i].fractional for i in fin_idx) / length(fin_idx)
+    w_fin = sum(w_norm[i] for i in fin_idx; init = 0.0)
+    weighted_frac = w_fin > 0.0 ?
+        sum(w_norm[i] * per_var[i].fractional for i in fin_idx) / w_fin : NaN
+    all_rec = all(rec)
+
+    return MultivariateRecoveryDebtResult(
+        per_var, total_abs, mean_frac, weighted_frac, rec, all_rec, !all_rec,
+        final_err, tf[end] - tf[1], method
+    )
+end
+
+function multivariate_recovery_debt(
+        t::AbstractVector{<:Real},
+        u_series::AbstractVector{<:AbstractVector{<:Real}},
+        ref::AbstractVector; kwargs...
+    )
+    isempty(u_series) && throw(ArgumentError("u_series must be non-empty"))
+    m = length(first(u_series))
+    n = length(u_series)
+    U = Matrix{Float64}(undef, m, n)
+    for k in 1:n
+        uk = u_series[k]
+        length(uk) == m ||
+            throw(DimensionMismatch("u_series[$k] has length $(length(uk)), expected $m"))
+        @inbounds for i in 1:m
+            U[i, k] = Float64(uk[i])
+        end
+    end
+    return multivariate_recovery_debt(t, U, ref; kwargs...)
+end

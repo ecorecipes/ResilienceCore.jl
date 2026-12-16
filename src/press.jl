@@ -11,19 +11,64 @@ sensitivity_matrix(op::EquilibriumJacobian{ContinuousTime}) = -inv(op.J)
 sensitivity_matrix(op::EquilibriumJacobian{DiscreteTime}) = inv(I - op.J)
 
 """
-    press_sensitivity(op)
+    press_sensitivity(op::EquilibriumJacobian; rows = nothing, cols = nothing)
 
-Community sensitivity `Σᵢ |Σⱼ sᵢⱼ|` of the [`sensitivity_matrix`](@ref) (Domínguez-García et al.
-2019, SI eq. 15).
+Community sensitivity ``\\sum_{i \\in \\text{rows}} |\\sum_{j \\in \\text{cols}} s_{ij}|`` of
+the [`sensitivity_matrix`](@ref) (Domínguez-García et al. 2019, SI eq. 15). Optional `rows`
+and `cols` restrict the responding and pressed variables (e.g. biotic species excluding an
+abiotic resource pool).
 """
-press_sensitivity(op::EquilibriumJacobian) = sum(abs, sum(sensitivity_matrix(op); dims = 2))
+function press_sensitivity(
+        op::EquilibriumJacobian; rows = nothing, cols = nothing
+    )
+    S = sensitivity_matrix(op)
+    r_idx = rows === nothing ? Colon() : rows
+    c_idx = cols === nothing ? Colon() : cols
+    Ssub = view(S, r_idx, c_idx)
+    return sum(abs, sum(Ssub; dims = 2))
+end
 
 """
-    total_sensitivity(op)
+    total_sensitivity(op::EquilibriumJacobian; rows = nothing, cols = nothing)
 
-`Σᵢⱼ |sᵢⱼ|`, the summed absolute entries of the [`sensitivity_matrix`](@ref).
+``\\sum_{i \\in \\text{rows},\\, j \\in \\text{cols}} |s_{ij}|``, the summed absolute entries
+of the [`sensitivity_matrix`](@ref) (optionally restricted to `rows` and `cols`).
 """
-total_sensitivity(op::EquilibriumJacobian) = sum(abs, sensitivity_matrix(op))
+function total_sensitivity(
+        op::EquilibriumJacobian; rows = nothing, cols = nothing
+    )
+    S = sensitivity_matrix(op)
+    r_idx = rows === nothing ? Colon() : rows
+    c_idx = cols === nothing ? Colon() : cols
+    return sum(abs, view(S, r_idx, c_idx))
+end
+
+"""
+    parameter_press_sensitivity(op::EquilibriumJacobian, B::AbstractVecOrMat;
+                                rows = nothing)
+
+Equilibrium press sensitivity with respect to external parameters ``\\theta``, given the
+direct parameter-forcing Jacobian ``B = \\partial f / \\partial \\theta``:
+
+```math
+\\frac{\\partial x^*}{\\partial \\theta} = S B,
+```
+
+where ``S = \\text{sensitivity\\_matrix}(op)`` (`-J⁻¹` in continuous time, `(I - J)⁻¹` in
+discrete time). Accepts either a vector `B` (single parameter) or a matrix `B` (`n × k` for
+`k` parameters). Optional `rows` restricts the returned state components.
+"""
+function parameter_press_sensitivity(
+        op::EquilibriumJacobian, B::AbstractVecOrMat{<:Real};
+        rows = nothing
+    )
+    S = sensitivity_matrix(op)
+    size(B, 1) == size(S, 2) ||
+        throw(DimensionMismatch("B has $(size(B, 1)) rows for a $(size(S, 1)) × $(size(S, 2)) Jacobian"))
+    R = S * B
+    rows === nothing && return R
+    return B isa AbstractVector ? R[rows] : R[rows, :]
+end
 
 """
     stochastic_invariability(op::EquilibriumJacobian; dense_max)

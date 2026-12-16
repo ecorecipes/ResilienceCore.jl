@@ -27,26 +27,33 @@ function checksquare(M, name)
 end
 
 """
-    EquilibriumJacobian{T}(J, equilibrium = Float64[])
-    ContinuousJacobian(J, equilibrium = Float64[])
-    DiscreteJacobian(J, equilibrium = Float64[])
+    EquilibriumJacobian{T}(J, equilibrium = Float64[]; weights = ones(size(J, 1)))
+    ContinuousJacobian(J, equilibrium = Float64[]; weights = ones(size(J, 1)))
+    DiscreteJacobian(J, equilibrium = Float64[]; weights = ones(size(J, 1)))
 
 The Jacobian `J` of a non-linear model at an equilibrium (`ContinuousTime`, `dx/dt = f(x)`) or a
 fixed point (`DiscreteTime`, `x′ = f(x)`). Small perturbations evolve as `exp(J t)` or `Jᵗ` and
 decay to zero when the point is stable. `equilibrium` (the state at the point, e.g. species
 abundances) is needed only for the median metrics, whose default pulses are proportional to it.
+
+Optional positive `weights` define a diagonal coordinate weighting for transient norms
+(e.g., `weights = 1 ./ equilibrium .^ 2` for relative-abundance Euclidean perturbations).
 """
 struct EquilibriumJacobian{T <: AbstractTimeSemantics} <: LinearisedDynamics{T}
     J::Matrix{Float64}
     equilibrium::Vector{Float64}
+    weights::Vector{Float64}
     function EquilibriumJacobian{T}(
             J::AbstractMatrix,
-            equilibrium::AbstractVector = Float64[]
+            equilibrium::AbstractVector = Float64[];
+            weights::AbstractVector = ones(size(J, 1))
         ) where {T <: AbstractTimeSemantics}
         n = checksquare(J, "J")
         isempty(equilibrium) || length(equilibrium) == n ||
             throw(ArgumentError("equilibrium has $(length(equilibrium)) entries for a $n × $n Jacobian"))
-        return new{T}(Matrix{Float64}(J), Vector{Float64}(equilibrium))
+        length(weights) == n && all(>(0), weights) ||
+            throw(ArgumentError("weights must be $n positive numbers"))
+        return new{T}(Matrix{Float64}(J), Vector{Float64}(equilibrium), Vector{Float64}(weights))
     end
 end
 const ContinuousJacobian = EquilibriumJacobian{ContinuousTime}
@@ -97,11 +104,13 @@ The matrix of an operator.
 operator(op::EquilibriumJacobian) = op.J
 operator(op::ProjectionOperator) = op.A
 
-weights(op::EquilibriumJacobian) = ones(size(op.J, 1))
+weights(op::EquilibriumJacobian) = op.weights
 weights(op::ProjectionOperator) = op.weights
 
 # the same kind of operator with another matrix
-rebuild(op::EquilibriumJacobian{T}, M) where {T} = EquilibriumJacobian{T}(M, op.equilibrium)
+function rebuild(op::EquilibriumJacobian{T}, M) where {T}
+    return EquilibriumJacobian{T}(M, op.equilibrium; weights = op.weights)
+end
 function rebuild(op::ProjectionOperator{T}, M) where {T}
     return ProjectionOperator{T}(M; weights = op.weights)
 end
